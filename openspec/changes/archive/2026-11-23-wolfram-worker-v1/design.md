@@ -30,7 +30,7 @@ Minerva 第一版从 0 到 1 构建确定性计算 Worker 底座（动机与范�
 ```text
 Host (single Python process: pytest / FastAPI / Worker)
  ├── minerva.registry   ── reads ──▶ registry/operators.yaml (13 operators)
- ├── minerva.web        ── reads ──▶ minerva.registry (NO runtime import)
+ ├── minerva.api         ── reads ──▶ minerva.registry (NO runtime import)
  ├── minerva.harness    ── psycopg ─▶ [Docker: postgres (named volume)]
  └── minerva.worker     ── orchestrates registry + harness + runtime client
                                       └── HTTP (127.0.0.1) ─▶ [Docker: wolfram-pool]
@@ -85,7 +85,7 @@ Worker 接收的 JSON IR 采用严格强类型结构（Pydantic 校验），顶�
 
 ### 4. Session Harness 与 PostgreSQL 持久化模型
 
-使用 Docker PostgreSQL（命名卷 `minerva_pgdata`）+ 宿主机 `psycopg`（v3），采用极简三表不可变追加模型：
+使用 Docker PostgreSQL 17（命名卷 `minerva_pgdata`）+ 宿主机 `psycopg`（v3），采用极简三表不可变追加模型：
 
 1. **`sessions`**
    - `session_id` (UUID / TEXT PK)
@@ -124,12 +124,13 @@ Worker 接收的 JSON IR 采用严格强类型结构（Pydantic 校验），顶�
   2. 在独立工作线程中执行受控 Wolfram 载荷：外层包裹 `TimeConstrained[..., wall_clock_sec]`，并将输出序列化为 UTF-8 JSON 字符串检查字节大小 `<= max_output_bytes`（默认 `1048576`，即 1 MiB）。
   3. 无论求值成功、超时、输出超限还是进程崩溃，`finally` 块**无条件强制销毁**该 `WolframLanguageSession`（`terminate()` 并在必要时 `kill` 底层 `WolframKernel` 子进程），随后立即投递后台补新任务启动一个新的干净 Kernel 放回队列。
 - **纵深安全与容器隔离**：
-  - `docker-compose.yml` 为 `wolfram-pool` 配置非 root 用户、`cap_drop: [ALL]`、`security_opt: [no-new-privileges:true]`、明确 `cpus`、`mem_limit` 与 `pids_limit`、内部无外网访问（`internal` 网络或禁外网，仅通过本机回环端口暴露给宿主机 Worker）。
-  - 仅挂载仓库外部的 Wolfram 许可证目录（由环境变量 `WOLFRAM_LICENSE_DIR` 指定），严禁挂载宿主机项目代码或 Postgres 数据目录；容器内不安装额外 paclet。
+  - `deploy/docker-compose.yml` 以用户 `999` 运行 `wolfram-pool`，设置 `no-new-privileges`、`cpus`、`mem_limit` 与 `pids_limit`。许可证目录只读挂载到 `/home/wolframengine/.WolframEngine/Licensing`。容器内不安装额外 paclet。
+  - 曾尝试 `cap_drop: ALL`。在这份 `wolframengine:15.0` 镜像里，去掉全部 capability 会让 kernel 无法完成启动握手，因此不使用该项。隔离靠非 root、cgroup 限额、只挂载许可证，以及接口只接受 Worker 拼好的表达式。
+  - 每次求值同时使用 Wolfram 内层 `TimeConstrained` 和外层线程等待。超时或进程仍存活时，对 `WolframKernel` 子进程执行 `kill`。随后销毁 session 并异步补一个干净 kernel。
 
 ### 6. 只读算子名录网页（FastAPI）
 
-- 模块 `minerva.web` 仅依赖 `minerva.registry`，在模块导入和依赖注入层与 `minerva.worker`、`minerva.runtime_client` 完全隔离（静态和单测可验证名录服务启动时无需 Kernel 池在线）。
+- 模块 `minerva.api` 仅依赖 `minerva.registry`，在模块导入和依赖注入层与 `minerva.worker`、`minerva.runtime` 完全隔离（静态和单测可验证名录服务启动时无需 Kernel 池在线）。
 - 提供两个只读端点：
   - `GET /`：服务端渲染简洁 HTML 页面，列出所有已注册算子的名称、简介、参数结构（名称、类型、必填/可选、说明）和内置验算模式说明。
   - `GET /api/operators`：返回同一份登记表的结构化只读 JSON（便于自动化测试校验网页与登记表一致性）。
@@ -139,34 +140,24 @@ Worker 接收的 JSON IR 采用严格强类型结构（Pydantic 校验），顶�
 
 ```text
 Minerva/
-├── pyproject.toml                 # uv/Python 依赖 (fastapi, uvicorn, pydantic, psycopg, pytest, httpx, pyyaml)
-├── docker-compose.yml             # 编排 wolfram-pool + postgres (命名卷 + 隔离网络/资源上限)
-├── registry/
-│   └── operators.yaml             # 13 个算子的唯一声明式登记表
-├── runtime/
-│   └── wolfram_pool/
-│       ├── Dockerfile             # 基于 wolframresearch/wolframengine，非 root + wolframclient 服务
-│       └── server.py              # 预热 Kernel 池管理、单 task 独占、销毁补新与 /eval /health 接口
-├── src/
-│   └── minerva/
-│       ├── registry/              # 加载、Schema 校验与只读查询
-│       ├── ir/                    # JSON IR 模型、受限数学表达式 AST 解析器、白名单与静态预算校验
-│       ├── harness/               # PostgreSQL Session Harness、版本化记录、门控与依赖 DAG
-│       ├── runtime/               # Kernel 池 HTTP 客户端与预算/故障错误映射
-│       ├── worker/                # 13 算子 Wolfram 生成、验算执行与原子提交编排
-│       └── web/                   # FastAPI 只读名录页（仅依赖 registry）
-└── tests/
-    ├── unit/                      # 离线单测：登记表、白名单/注入拦截、静态预算、只读名录
-    ├── operators/                 # 13 个算子 × 3-5 个真实 Wolfram 验算用例（不经 Planner）
-    ├── harness/                   # Session 引用、共享假设、函数定义、版本演进、未通过门控、跨 Session 隔离
-    └── runtime/                   # Kernel 池扩容配置、零符号泄漏、五维预算超限、崩溃自愈
+├── backend/
+│   ├── pyproject.toml
+│   ├── registry/operators.yaml
+│   ├── src/minerva/{api,planner,worker,harness,ir,registry,runtime}
+│   └── tests/{api,ir,registry,harness,worker,runtime,operators,integration}
+├── deploy/
+│   ├── docker-compose.yml
+│   ├── postgres/init-test-db.sql
+│   └── wolfram-pool/{Dockerfile,server.py}
+├── frontend/
+└── docs/
 ```
 
 ## Risks / Trade-offs
 
 - **[Wolfram 开发者许可证并发上限为 2，频繁销毁补新可能出现短暂排队]** → 通过预热池掩盖单次冷启动延迟，当两路同时用尽时阻塞等待后台补新完成；第一版无时延通过线，且池大小通过 `WOLFRAM_POOL_SIZE` 配置化，更换商业/多核许可后改配置即可线性扩容。
 - **[部分特殊符号计算难以构造完全独立的验算方式，例如含纯未定符号函数的 `differentiate` 或含高维参数的 `integrate`]** → 登记表为每个算子明确区分主验算策略与数值抽检策略；确实无法独立验算的算子配置显式返回 `unverified` 而绝不伪报 `verified`。
-- **[容器内 `wolframclient` 底层进程在极端死循环下可能不响应软终止]** → 在容器运行时服务中同时采用 Wolfram 内层 `TimeConstrained` 与 Python 进程级硬超时（`kill -9` 该子进程 PID），再由池管理器异步拉起全新进程，防止僵尸进程占满许可证槽位。
+- **[容器内 `wolframclient` 底层进程在极端死循环下可能不响应软终止]** → 内层 `TimeConstrained` 加上外层等待；超时后 `terminate()`，进程仍在则 `kill`。随后池管理器异步拉起全新进程。
 - **[宿主侧自定义表达式解析器可能与理论物理常用记号存在覆盖盲区]** → 第一版以 13 个算子覆盖的基础数学物理记号（微积分、矩阵、初等与常见特殊函数、DiracDelta、复数与不等式假设）为准，采用清晰可扩展的 AST 白名单表，测试集覆盖各算子典型物理表达式。
 - **[Docker Wolfram Engine 激活依赖宿主机外部许可证路径]** → 许可证路径通过 `.env` / 环境变量 `WOLFRAM_LICENSE_DIR` 注入，不进仓库；提供启动前检查脚本与清晰文档，CI/离线单测与需真实 Wolfram 的测试通过 pytest marker 清晰分层，同时提供一键全量验收命令。
 

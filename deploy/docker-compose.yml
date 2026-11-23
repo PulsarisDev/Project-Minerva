@@ -1,0 +1,40 @@
+name: minerva
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: minerva
+      POSTGRES_PASSWORD: minerva
+      POSTGRES_DB: minerva
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - minerva_pgdata:/var/lib/postgresql/data
+      - ./postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minerva -d minerva"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  wolfram-pool:
+    platform: linux/amd64
+    build:
+      context: ./wolfram-pool
+    environment:
+      WOLFRAM_POOL_SIZE: ${WOLFRAM_POOL_SIZE:-2}
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - ${WOLFRAM_LICENSE_DIR:?set WOLFRAM_LICENSE_DIR}:/home/wolframengine/.WolframEngine/Licensing:ro
+    user: "999:999"
+    security_opt:
+      - no-new-privileges:true
+    cpus: "2"
+    mem_limit: 4g
+    pids_limit: 128
+    init: true
+
+volumes:
+  minerva_pgdata:
