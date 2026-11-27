@@ -29,15 +29,19 @@ Each evaluation request SHALL acquire exclusive ownership of one clean kernel fr
 - **THEN** each request executes on its own exclusive kernel without sharing mutable kernel state
 
 ### Requirement: Stateless controlled local evaluation boundary
-The runtime SHALL expose only a local evaluation interface that accepts structured, worker-constructed evaluation payloads with explicit wall-clock and output-size limits. The runtime MUST NOT know about operator definitions or session storage, and MUST NOT expose arbitrary shell execution, package installation, or filesystem access.
+The runtime SHALL expose only a local evaluation interface (`minerva.runtime/2`) accepting uncompressed Base64 WXF (`8:`) with explicit wall-clock and output-size limits, enforcing pre-decode size limits, deserializing via `BinaryDeserialize[..., HoldComplete]`, evaluating once, and lexically substituting the evaluated result envelope into `HoldComplete` via `With` before returning uncompressed WXF (`8:`), engine version, and bounded error info (without display formatting). It MUST NOT know operator/session schemas or accept raw source strings.
 
 #### Scenario: Evaluation returns structured result within limits
-- **WHEN** the worker submits a controlled evaluation payload with a wall-clock limit and output-size limit
-- **THEN** the runtime evaluates it on a leased clean kernel and returns a structured response containing status, evaluated output, and diagnostics
+- **WHEN** the worker submits an uncompressed Base64 WXF (`8:`) program payload with a wall-clock limit and output-size limit (for example evaluating `res = 2`)
+- **THEN** the runtime evaluates it on a leased clean kernel and returns `status: "ok"`, `engine_version`, and an uncompressed `8:` Base64 WXF containing single-layer single-argument `HoldComplete` around the actual evaluated value (`2`, not symbol `res`) without any `display` field
 
 #### Scenario: Enforcing wall-clock and output-size cutoffs
-- **WHEN** an evaluation exceeds its wall-clock timeout or serialized output size limit
-- **THEN** the runtime aborts the evaluation, destroys the leased kernel, returns a structured budget-exceeded failure, and replenishes a clean kernel
+- **WHEN** an evaluation exceeds its wall-clock timeout (across decode, evaluation, serialization, and cleanup) or serialized WXF output size limit
+- **THEN** the runtime aborts the evaluation, terminates and kills the leased kernel across all failure/disconnect paths, returns a structured budget-exceeded runtime error, and replenishes a clean kernel
+
+#### Scenario: Rejecting malformed, compressed, or raw-string evaluation requests
+- **WHEN** a caller submits raw Wolfram source code, compressed `8C:` WXF, oversized HTTP payloads before Base64 decode, or malformed WXF bytes
+- **THEN** the runtime rejects the request cleanly with a structured protocol error without corrupting the kernel pool
 
 ### Requirement: Isolated runtime execution boundary
 The runtime SHALL execute inside a persistent container running as a non-root user with explicit CPU, memory, and process-count limits. The container MUST mount only the external Wolfram license directory required for activation and MUST NOT mount host project source code or database data directories.

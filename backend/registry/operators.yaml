@@ -1,103 +1,200 @@
 operators:
-  - name: simplify
-    description: Algebraic simplification, including expansion, factoring, and combining like terms.
+  - id: algebra.simplify
+    version: "1"
+    description: Algebraic simplification. Series inputs use a restricted add, subtract, multiply, and coefficient path.
     template: simplify
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression to simplify}
-    verification: {mode: symbolic_identity}
-  - name: substitute
-    description: Substitute expressions or numbers, then simplify.
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression or whitelisted series to simplify}
+    ports:
+      - {name: result, kinds: [expression, series], relation: preserves_input_relation}
+    conditions: {kind: inherit}
+    series:
+      admits: true
+      semantics: [analytic_taylor, formal_power_series, asymptotic_big_o]
+      operations: [add, sub, mul, coefficient_simplify]
+    verification: {mode: symbolic_identity, method: symbolic_identity, method_version: "1", evidence_kind: symbolic, scope: full_expression}
+    engine_object_adapters: []
+
+  - id: algebra.substitute
+    version: "1"
+    description: Simultaneous capture-avoiding substitution of declared symbols.
     template: substitute
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression receiving substitutions}
-      - {name: rules, type: rules, required: true, description: Substitution rules}
-    verification: {mode: symbolic_identity}
-  - name: differentiate
-    description: Ordinary and partial derivatives.
-    template: differentiate
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression to differentiate}
-      - {name: var, type: symbol, required: true, description: Differentiation variable}
-      - {name: order, type: integer, required: false, description: Derivative order, default 1}
-    verification: {mode: numeric_derivative}
-  - name: integrate
-    description: Indefinite and definite integrals, including Gaussian and Dirac delta integrals.
-    template: integrate
-    parameters:
-      - {name: expr, type: expression, required: true, description: Integrand}
-      - {name: var, type: symbol, required: true, description: Integration variable}
-      - {name: lower, type: expression, required: false, description: Lower limit}
-      - {name: upper, type: expression, required: false, description: Upper limit}
-    verification: {mode: indefinite_differentiate_definite_numeric}
-  - name: solve
-    description: Algebraic equations and systems.
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression receiving substitutions}
+      - {name: rules, type: symbol_rules, required: true, description: Simultaneous declared-symbol replacement rules}
+    ports:
+      - {name: result, kinds: [expression], relation: substituted}
+    conditions: {kind: substitute}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: symbolic_identity, method: symbolic_identity, method_version: "1", evidence_kind: symbolic, scope: substituted_expression}
+    engine_object_adapters: []
+
+  - id: algebra.solve
+    version: "1"
+    description: Algebraic equations. A proven empty real solution set is a solution_set record.
     template: solve
-    parameters:
+    arguments:
       - {name: equations, type: expression, required: true, description: Equation or list of equations}
       - {name: variables, type: symbols, required: true, description: Unknowns}
-    verification: {mode: residual}
-  - name: linear_solve
-    description: Linear systems Ax = b.
-    template: linear_solve
-    parameters:
-      - {name: matrix, type: matrix, required: true, description: Coefficient matrix}
-      - {name: rhs, type: vector, required: true, description: Right-hand side}
-    verification: {mode: residual}
-  - name: eigensystem
-    description: Matrix eigenvalues and eigenvectors.
-    template: eigensystem
-    parameters:
-      - {name: matrix, type: matrix, required: true, description: Square matrix}
-    verification: {mode: residual}
-  - name: series
-    description: Series expansion about a point to a given order.
+    ports:
+      - {name: solutions, kinds: [solution_set], relation: solution_set}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: each_branch}
+    engine_object_adapters: []
+
+  - id: calculus.differentiate
+    version: "1"
+    description: Ordinary and partial derivatives of expressions. Direct series differentiation is rejected.
+    template: differentiate
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression to differentiate}
+      - {name: variable, type: symbol, required: true, description: Differentiation variable}
+      - {name: order, type: integer, required: false, description: Derivative order, default 1}
+    ports:
+      - {name: derivative, kinds: [expression], relation: derivative}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: numeric_derivative, method: numeric_derivative, method_version: "1", evidence_kind: numeric, scope: sample_point}
+    engine_object_adapters: []
+
+  - id: calculus.integrate
+    version: "1"
+    description: Indefinite and definite integrals.
+    template: integrate
+    arguments:
+      - {name: expression, type: expression, required: true, description: Integrand}
+      - {name: variable, type: symbol, required: true, description: Integration variable}
+      - {name: lower, type: expression, required: false, description: Lower limit}
+      - {name: upper, type: expression, required: false, description: Upper limit}
+    ports:
+      - {name: integral, kinds: [expression], relation: integral}
+    conditions: {kind: integrate}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: integral_check, method: integral_check, method_version: "1", evidence_kind: symbolic, scope: antiderivative_or_numeric}
+    engine_object_adapters: []
+
+  - id: calculus.series
+    version: "1"
+    description: Series expansion. analytic_taylor is assigned only by a positive analyticity check.
     template: series
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression to expand}
-      - {name: var, type: symbol, required: true, description: Expansion variable}
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression to expand}
+      - {name: variable, type: symbol, required: true, description: Expansion variable}
       - {name: point, type: expression, required: true, description: Expansion point}
-      - {name: order, type: integer, required: true, description: Expansion order}
-    verification: {mode: series_remainder}
-  - name: limit
-    description: Limit of an expression.
+      - {name: max_power, type: integer, required: true, description: Highest retained power}
+      - {name: direction, type: direction, required: false, description: Approach direction}
+    ports:
+      - {name: series, kinds: [series], relation: asymptotic_expansion}
+    conditions: {kind: series}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: series_remainder, method: series_coefficients, method_version: "1", evidence_kind: symbolic, scope: coefficients_through_requested_order}
+    engine_object_adapters: []
+
+  - id: calculus.limit
+    version: "1"
+    description: Limit of an expression. formal_power_series inputs are rejected.
     template: limit
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression}
-      - {name: var, type: symbol, required: true, description: Variable}
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression or eligible series}
+      - {name: variable, type: symbol, required: true, description: Variable}
       - {name: point, type: expression, required: true, description: Limit point}
       - {name: direction, type: direction, required: false, description: Approach direction}
-    verification: {mode: limit_probe}
-  - name: ode
-    description: Ordinary differential equations and initial conditions.
-    template: ode
-    parameters:
-      - {name: equation, type: expression, required: true, description: ODE}
-      - {name: func, type: symbol, required: true, description: Unknown function}
-      - {name: var, type: symbol, required: true, description: Independent variable}
-      - {name: conditions, type: expression, required: false, description: Initial conditions}
-    verification: {mode: residual}
-  - name: extrema
-    description: Critical points found by setting derivatives to zero.
+    ports:
+      - {name: limit, kinds: [expression], relation: limit_value}
+    conditions: {kind: limit}
+    series:
+      admits: true
+      semantics: [analytic_taylor, asymptotic_big_o]
+      operations: [limit_at_expansion_point]
+    verification: {mode: limit_probe, method: limit_probe, method_version: "1", evidence_kind: numeric, scope: approach_samples}
+    engine_object_adapters: []
+
+  - id: calculus.extrema
+    version: "1"
+    description: Critical points found by setting the gradient to zero.
     template: extrema
-    parameters:
-      - {name: expr, type: expression, required: true, description: Objective}
+    arguments:
+      - {name: expression, type: expression, required: true, description: Objective}
       - {name: variables, type: symbols, required: true, description: Variables}
-    verification: {mode: residual}
-  - name: fourier
-    description: Fourier transform.
-    template: fourier
-    parameters:
-      - {name: expr, type: expression, required: true, description: Expression}
-      - {name: var, type: symbol, required: true, description: Original variable}
-      - {name: freq_var, type: symbol, required: true, description: Frequency variable}
-      - {name: fourier_parameters, type: pair, required: false, description: FourierParameters convention}
-    verification: {mode: inverse_transform}
-  - name: pde
-    description: Symbolic solution of one partial differential equation.
+    ports:
+      - {name: critical_points, kinds: [solution_set], relation: critical_points}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: gradient}
+    engine_object_adapters: []
+
+  - id: linalg.linear_solve
+    version: "1"
+    description: Linear systems Ax = b.
+    template: linear_solve
+    arguments:
+      - {name: matrix, type: matrix, required: true, description: Coefficient matrix}
+      - {name: rhs, type: vector, required: true, description: Right-hand side}
+    ports:
+      - {name: solution, kinds: [vector], relation: linear_solution}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: numeric, scope: residual_infinity_norm}
+    engine_object_adapters: []
+
+  - id: linalg.eigensystem
+    version: "1"
+    description: Unordered eigenvalues with multiplicities and eigenspace bases.
+    template: eigensystem
+    arguments:
+      - {name: matrix, type: matrix, required: true, description: Square matrix}
+    ports:
+      - {name: eigensystem, kinds: [eigensystem], relation: eigensystem}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: numeric, scope: each_eigenpair}
+    engine_object_adapters: []
+
+  - id: diffeq.ode
+    version: "1"
+    description: Symbolic ordinary differential equations. Integration constants stay on the solution branch.
+    template: ode
+    arguments:
+      - {name: equation, type: expression, required: true, description: ODE}
+      - {name: function_symbol, type: function_symbol, required: true, description: Unknown function}
+      - {name: variable, type: symbol, required: true, description: Independent variable}
+      - {name: conditions, type: expression, required: false, description: Initial conditions}
+    ports:
+      - {name: solutions, kinds: [solution_set], relation: differential_solution}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: ode_and_conditions}
+    engine_object_adapters: []
+
+  - id: diffeq.pde
+    version: "1"
+    description: Symbolic solution of one partial differential equation, including arbitrary function parameters.
     template: pde
-    parameters:
+    arguments:
       - {name: equation, type: expression, required: true, description: PDE}
-      - {name: func, type: symbol, required: true, description: Unknown function}
-      - {name: vars, type: symbols, required: true, description: Independent variables}
+      - {name: function_symbol, type: function_symbol, required: true, description: Unknown function}
+      - {name: variables, type: symbols, required: true, description: Independent variables}
       - {name: conditions, type: expression, required: true, description: Initial or boundary conditions}
-    verification: {mode: residual}
+    ports:
+      - {name: solutions, kinds: [solution_set], relation: differential_solution}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: pde_and_conditions}
+    engine_object_adapters: []
+
+  - id: transform.fourier
+    version: "1"
+    description: Fourier transform with an explicit convention.
+    template: fourier
+    arguments:
+      - {name: expression, type: expression, required: true, description: Expression}
+      - {name: variable, type: symbol, required: true, description: Original variable}
+      - {name: frequency_variable, type: symbol, required: true, description: Frequency variable}
+      - {name: fourier_parameters, type: pair, required: false, description: FourierParameters convention}
+    ports:
+      - {name: transform, kinds: [expression], relation: fourier_transform}
+    conditions: {kind: inherit}
+    series: {admits: false, semantics: [], operations: []}
+    verification: {mode: inverse_transform, method: inverse_transform, method_version: "1", evidence_kind: symbolic, scope: inverse_identity}
+    engine_object_adapters: []

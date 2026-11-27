@@ -2,8 +2,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from minerva.registry import load_registry
 from minerva.api import create_app
+from minerva.registry import load_registry
 
 REGISTRY = Path(__file__).resolve().parents[2] / "registry" / "operators.yaml"
 
@@ -17,17 +17,20 @@ def test_json_directory_matches_the_registry_exactly():
     response = _client().get("/api/operators")
     assert response.status_code == 200
     payload = response.json()
-    assert [item["name"] for item in payload] == [operator.name for operator in registry.operators]
-    simplify = next(item for item in payload if item["name"] == "simplify")
-    assert simplify["verification"]["mode"] == "symbolic_identity"
-    assert simplify["parameters"][0]["name"] == "expr"
+    assert [item["id"] for item in payload] == [operator.id for operator in registry.operators]
+    simplify = next(item for item in payload if item["id"] == "algebra.simplify")
+    assert simplify["version"] == "1"
+    assert simplify["verification"]["method"] == "symbolic_identity"
+    assert simplify["arguments"][0]["name"] == "expression"
+    assert simplify["ports"][0]["name"] == "result"
+    assert "minerva.runtime" not in response.text
 
 
 def test_html_directory_lists_every_operator_and_does_not_call_a_kernel():
     response = _client().get("/")
     assert response.status_code == 200
     body = response.text
-    for name in ("simplify", "pde", "eigensystem"):
+    for name in ("algebra.simplify@1", "diffeq.pde@1", "linalg.eigensystem@1"):
         assert name in body
     assert "kernel" not in body.lower()
 

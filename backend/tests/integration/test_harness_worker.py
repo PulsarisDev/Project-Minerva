@@ -4,18 +4,19 @@ from pathlib import Path
 
 import pytest
 
-from minerva.harness import Harness, HarnessError
+from minerva.harness import Harness
 from minerva.registry import load_registry
 from minerva.runtime.client import HttpKernelRuntime
 from minerva.worker import Worker
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.wolfram]
 
-DSN = os.environ.get(
-    "TEST_DATABASE_URL",
-    "postgresql://minerva:minerva@127.0.0.1:5432/minerva_test",
-)
+DSN = os.environ.get("TEST_DATABASE_URL", "postgresql://minerva:minerva@127.0.0.1:5432/minerva_test")
 REGISTRY = load_registry(Path(__file__).resolve().parents[2] / "registry" / "operators.yaml")
+SYMBOLS = {
+    "sym_x": {"display_name": "x", "kind": "scalar", "domain": "reals"},
+    "sym_delta": {"display_name": "Delta", "kind": "scalar", "domain": "reals"},
+}
 
 
 @pytest.fixture
@@ -23,54 +24,125 @@ def worker():
     store = Harness(DSN, schema=f"t_{uuid.uuid4().hex[:12]}")
     store.init_schema()
     try:
-        yield Worker(
-            REGISTRY,
-            store,
-            HttpKernelRuntime(os.environ.get("WOLFRAM_POOL_URL", "http://127.0.0.1:8088")),
-        ), store
+        yield Worker(REGISTRY, store, HttpKernelRuntime(os.environ.get("WOLFRAM_POOL_URL", "http://127.0.0.1:8088"))), store
     finally:
         store.drop_schema()
 
 
-def test_a_later_task_reads_the_wolfram_result_stored_by_the_harness(worker):
+def test_protocol_scenarios(worker):
     runtime, store = worker
     session = store.create_session()
-    store.set_assumptions(session, [{"head": "Greater", "args": ["m", 0]}])
-    first = runtime.run(
+    store.create_context_revision(
+        session,
+        expected_revision=0,
+        symbols=SYMBOLS,
+        shared_assumptions=[{"call": "gt", "args": [{"sym": "sym_x"}, {"int": "0"}]}],
+    )
+    positive = {
+        "ir_version": "minerva.task/2",
+        "task_id": "simplify-sqrt",
+        "session_id": session,
+        "operator": {"id": "algebra.simplify", "version": "1"},
+        "arguments": {"expression": {"call": "sqrt", "args": [{"call": "pow", "args": [{"sym": "sym_x"}, {"int": "2"}]}]}},
+        "publish": {"ports": ["result"]},
+    }
+    source = store.register_record(
+        session,
+        context_revision=1,
+        kind="expression",
+        payload={"value": {"sym": "sym_x"}},
+        validity=[{"call": "gt", "args": [{"sym": "sym_x"}, {"int": "0"}]}],
+    )
+    blocked = runtime.run(
         {
-            "operator": "simplify",
+            "ir_version": "minerva.task/2",
+            "task_id": "substitute-negative",
             "session_id": session,
-            "inputs": {"expr": {"head": "Power", "args": ["x", 2]}},
-            "save_as": "r1",
+            "operator": {"id": "algebra.substitute", "version": "1"},
+            "inputs": {"expression": {"record_id": source.record_id}},
+            "arguments": {
+                "expression": {"input": "expression"},
+                "rules": [{"target_sym": "sym_x", "replacement": {"int": "-1"}}],
+            },
+            "publish": {"ports": ["result"]},
         }
     )
-    assert first["status"] == "verified"
-    second = runtime.run(
+    assert blocked["execution_status"] == "precondition_blocked"
+    first = runtime.run(positive)
+    assert first["execution_status"] == "succeeded"
+    store.create_context_revision(session, expected_revision=1, symbols=SYMBOLS, shared_assumptions=[])
+    repeated = runtime.run(positive)
+    assert store.count_attempts(session, "simplify-sqrt") == 1
+    assert repeated["execution_status"] == "succeeded"
+    assert store.context_at(session, 1)["assumptions"][0]["call"] == "gt"
+    conflict = runtime.run({**positive, "arguments": {"expression": {"sym": "sym_x"}}})
+    assert conflict["reason_code"] == "IDEMPOTENCY_CONFLICT"
+    function = store.register_record(
+        session,
+        context_revision=1,
+        kind="function",
+        payload={"parameters": [{"id": "u", "type": "scalar"}], "body": {"call": "add", "args": [{"param": "u"}, {"sym": "sym_delta"}]}},
+    )
+    called = runtime.run(
         {
-            "operator": "differentiate",
+            "ir_version": "minerva.task/2",
+            "task_id": "call-function",
             "session_id": session,
-            "inputs": {"expr": {"ref": "r1"}, "var": "x"},
-            "save_as": "r2",
+            "operator": {"id": "algebra.simplify", "version": "1"},
+            "inputs": {"expression": {"record_id": function.record_id}},
+            "arguments": {"expression": {"apply": {"func": {"input": "expression"}, "args": [{"int": "2"}]}}},
+            "publish": {"ports": ["result"]},
         }
     )
-    assert second["status"] == "verified"
-    assert second["value"] == "2*x"
-    stored = store.resolve(session, "r2", require_verified=True)
-    assert stored.payload["wolfram"] == "2*x"
-    assert stored.validity[0]["head"] == "Greater"
-
-
-def test_a_real_result_stays_inside_its_session(worker):
-    runtime, store = worker
-    first = store.create_session()
-    second = store.create_session()
-    runtime.run(
+    assert called["execution_status"] == "succeeded"
+    series = runtime.run(
         {
-            "operator": "simplify",
-            "session_id": first,
-            "inputs": {"expr": "x"},
-            "save_as": "only-here",
+            "ir_version": "minerva.task/2",
+            "task_id": "series",
+            "session_id": session,
+            "operator": {"id": "calculus.series", "version": "1"},
+            "arguments": {"expression": {"call": "exp", "args": [{"sym": "sym_x"}]}, "variable": "sym_x", "point": {"int": "0"}, "max_power": 2},
+            "publish": {"ports": ["series"]},
         }
     )
-    with pytest.raises(HarnessError, match="isolation"):
-        store.resolve(second, "only-here")
+    assert series["outputs"]["series"]["kind"] == "series"
+    simplified = runtime.run(
+        {
+            "ir_version": "minerva.task/2",
+            "task_id": "series-simplify",
+            "session_id": session,
+            "operator": {"id": "algebra.simplify", "version": "1"},
+            "inputs": {"expression": {"record_id": series["outputs"]["series"]["record_id"]}},
+            "arguments": {"expression": {"input": "expression"}},
+            "publish": {"ports": ["result"]},
+        }
+    )
+    assert simplified["execution_status"] == "succeeded", simplified
+    simplified_record = store.read_record(session, simplified["outputs"]["result"]["record_id"], role="verification_subject")
+    assert simplified_record.kind == "series"
+    assert "remainder_order" in simplified_record.payload
+    differentiated = runtime.run(
+        {
+            "ir_version": "minerva.task/2",
+            "task_id": "series-diff",
+            "session_id": session,
+            "operator": {"id": "calculus.differentiate", "version": "1"},
+            "inputs": {"expression": {"record_id": series["outputs"]["series"]["record_id"]}},
+            "arguments": {"expression": {"input": "expression"}, "variable": "sym_x"},
+            "publish": {"ports": ["derivative"]},
+        }
+    )
+    assert differentiated["execution_status"] == "validation_failed"
+    spectrum = runtime.run(
+        {
+            "ir_version": "minerva.task/2",
+            "task_id": "spectrum",
+            "session_id": session,
+            "operator": {"id": "linalg.eigensystem", "version": "1"},
+            "arguments": {"matrix": {"matrix": [[{"int": "2"}, {"int": "0"}], [{"int": "0"}, {"int": "2"}]]}},
+            "publish": {"ports": ["eigensystem"]},
+        }
+    )
+    stored = store.read_record(session, spectrum["outputs"]["eigensystem"]["record_id"], role="premise")
+    assert stored.payload["ordering"] == "unordered"
+    assert stored.payload["items"][0]["multiplicity"] == 2

@@ -20,14 +20,16 @@ def create_app(registry: Registry) -> FastAPI:
     def directory() -> str:
         rows = []
         for operator in registry.operators:
-            parameters = ", ".join(
-                f"{parameter.name}{'*' if parameter.required else ''}"
-                for parameter in operator.parameters
+            arguments = ", ".join(
+                f"{argument.name}{'*' if argument.required else ''}:{argument.type}"
+                for argument in operator.arguments
             )
+            ports = ", ".join(f"{port.name}:{','.join(port.kinds)}" for port in operator.ports)
             rows.append(
                 "<li>"
-                f"<strong>{operator.name}</strong> — {operator.description} "
-                f"[{parameters}] verification={operator.verification.mode}"
+                f"<strong>{operator.id}@{operator.version}</strong> — {operator.description} "
+                f"[{arguments}] ports=[{ports}] "
+                f"verification={operator.verification.method}/{operator.verification.evidence_kind}"
                 "</li>"
             )
         return "<html><body><h1>Operators</h1><ul>" + "".join(rows) + "</ul></body></html>"

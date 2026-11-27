@@ -8,7 +8,7 @@ class PoolError(Exception):
 
 
 class Kernel(Protocol):
-    def evaluate(self, code: str, wall_clock_sec: int, max_output_bytes: int) -> dict:
+    def evaluate(self, payload: bytes, wall_clock_sec: int, max_output_bytes: int) -> dict:
         ...
 
     def terminate(self) -> None:
@@ -27,12 +27,14 @@ class KernelPool:
     def ready_count(self) -> int:
         return self._available.qsize()
 
-    def evaluate(self, code: str, *, wall_clock_sec: int, max_output_bytes: int) -> dict:
+    def evaluate(self, payload: bytes, *, wall_clock_sec: int, max_output_bytes: int) -> dict:
+        if not isinstance(payload, bytes) or payload.startswith(b"8C"):
+            raise PoolError("wxf header must be uncompressed 8:")
         kernel = self._available.get()
         try:
-            result = kernel.evaluate(code, wall_clock_sec, max_output_bytes)
-            output = str(result.get("output", ""))
-            if len(output.encode()) > max_output_bytes:
+            result = kernel.evaluate(payload, wall_clock_sec, max_output_bytes)
+            output = result.get("wxf_base64", result.get("output", ""))
+            if len(str(output).encode()) > max_output_bytes:
                 raise PoolError("output exceeds 1 MiB")
             return result
         except PoolError:
