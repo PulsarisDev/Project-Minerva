@@ -97,6 +97,10 @@ def validate_task(
             raise IRError("input record mismatch")
         _check_series_admission(operator, record)
         _check_engine_object(operator, record)
+    if operator.id == "calculus.differentiate" and "order" in request.arguments:
+        order = request.arguments["order"]
+        if isinstance(order, bool) or not isinstance(order, int) or order < 1:
+            raise IRError("invalid derivative order")
     bound_inputs = set(request.inputs)
     for name, value in request.arguments.items():
         if isinstance(value, list) and name == "rules":

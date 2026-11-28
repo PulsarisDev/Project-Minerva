@@ -27,6 +27,7 @@ from minerva.worker.conditions import (
     check_satisfiable,
     series_share_local_neighborhood,
 )
+from minerva.worker.derivative_check import VERIFICATION_BUDGET_SECONDS
 from minerva.worker.programs import build_program
 
 
@@ -87,7 +88,7 @@ class Worker:
             "content_hash": digest,
             "context_revision": revision,
             "request": request.model_dump(),
-            "limits": limits,
+            "limits": {**limits, "verification_budget_ms": VERIFICATION_BUDGET_SECONDS * 1000},
             "symbols": {symbol_id: compiler.forward[("S", symbol_id)] for symbol_id in symbols},
             "assumptions": assumptions,
             "consistency": consistency,
@@ -111,6 +112,7 @@ class Worker:
                 for symbol_id, meta in symbols.items()
                 if isinstance(meta, dict)
             },
+            wall_seconds=max(1, limits["wall_time_ms"] // 1000),
         )
         program_wxf = export_wxf(program)
         manifest["program_wxf"] = base64.b64encode(program_wxf).decode("ascii")
@@ -304,9 +306,27 @@ class Worker:
                 reconstruction_dependencies=[],
             )
             status = "unknown"
+            evidence = "unspecified"
+            method = "operator_check"
+            version = "1"
+            numeric_config = None
+            diagnostics: list = []
+            reason = ""
             for check in parsed.get("checks") or []:
                 if isinstance(check, dict) and check.get("status"):
                     status = str(check.get("status"))
+                    evidence = str(check.get("evidence_kind") or "unspecified")
+                    method = str(check.get("method") or method)
+                    version = str(check.get("method_version") or version)
+                    numeric_config = check.get("numeric_config") if isinstance(check.get("numeric_config"), dict) else None
+                    diagnostics = check.get("diagnostics") if isinstance(check.get("diagnostics"), list) else []
+                    reason = str(check.get("reason") or "")
+            if status != "not_run" and evidence not in {"symbolic", "numeric"}:
+                status = "unknown"
+            if status == "passed" and method == "numeric_derivative" and numeric_config is None:
+                status = "unknown"
+            if status not in {"passed", "failed", "unknown", "not_run"}:
+                status = "unknown"
             generated = str((parsed.get("conditions") or {}).get("generated") or "satisfiable")
             acceptance, basis = _acceptance(status, generated, solver)
             record_id = str(uuid.uuid4())
@@ -342,13 +362,16 @@ class Worker:
                     "check_id": check_id,
                     "manifest_id": manifest_id,
                     "operator_id": operator_id,
-                    "method": "operator_check",
-                    "method_version": "1",
+                    "method": method,
+                    "method_version": version,
                     "proposition": {"port": name},
                     "assumptions": [],
-                    "status": status if status in {"passed", "failed", "unknown", "not_run"} else "unknown",
-                    "evidence_kind": "symbolic",
+                    "status": status,
+                    "evidence_kind": evidence if evidence in {"symbolic", "numeric"} else "unspecified",
                     "scope": name,
+                    "numeric_config": numeric_config,
+                    "diagnostics": diagnostics,
+                    "reason": reason,
                     "subjects": subjects,
                 }
             )
@@ -363,7 +386,17 @@ class Worker:
             "solver_outcome": solver,
             "output_commit_status": "committed" if session_id and records else "not_committed",
             "outputs": outputs,
-            "checks": [{"check_id": check["check_id"], "status": check["status"], "scope": check["scope"]} for check in checks],
+            "checks": [
+                {
+                    "check_id": check["check_id"],
+                    "status": check["status"],
+                    "scope": check["scope"],
+                    "evidence_kind": check["evidence_kind"],
+                    **({"numeric_config": check["numeric_config"]} if check.get("numeric_config") is not None else {}),
+                    **({"reason": check["reason"]} if check.get("reason") else {}),
+                }
+                for check in checks
+            ],
         }
         if session_id and attempt_id:
             self.harness.finish_task(

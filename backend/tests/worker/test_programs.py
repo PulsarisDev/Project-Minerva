@@ -34,6 +34,66 @@ def test_integer_bounds_conflict_and_series_rules():
         ],
     }
     assert check_satisfiable(contradiction)["status"] == "inconsistent"
+    closed = {
+        "call": "and",
+        "args": [
+            {"call": "ge", "args": [{"sym": "sym_x"}, {"int": "0"}]},
+            {"call": "le", "args": [{"sym": "sym_x"}, {"int": "0"}]},
+        ],
+    }
+    assert check_satisfiable(closed)["status"] != "inconsistent"
+    point = {
+        "call": "and",
+        "args": [
+            {"call": "ge", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+            {"call": "le", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+        ],
+    }
+    assert check_satisfiable(point)["status"] != "inconsistent"
+    half_open = {
+        "call": "and",
+        "args": [
+            {"call": "ge", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+            {"call": "lt", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+        ],
+    }
+    assert check_satisfiable(half_open)["status"] == "inconsistent"
+    strict_lower = {
+        "call": "and",
+        "args": [
+            {"call": "gt", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+            {"call": "le", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+            {"call": "ge", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+        ],
+    }
+    assert check_satisfiable(strict_lower)["status"] == "inconsistent"
+    separated = {
+        "call": "and",
+        "args": [
+            {"call": "ge", "args": [{"sym": "sym_x"}, {"int": "2"}]},
+            {"call": "le", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+        ],
+    }
+    assert check_satisfiable(separated)["status"] == "inconsistent"
+    open_interval = {
+        "call": "and",
+        "args": [
+            {"call": "gt", "args": [{"sym": "sym_x"}, {"int": "0"}]},
+            {"call": "lt", "args": [{"sym": "sym_x"}, {"int": "1"}]},
+        ],
+    }
+    assert check_satisfiable(open_interval)["status"] != "inconsistent"
+
+
+def test_precision_cap_keeps_significant_digits_separate_from_accuracy():
+    from minerva.worker.derivative_check import precision_cap
+
+    huge = "1" + "0" * 20
+    assert precision_cap({"int": "1"}) == "exact"
+    assert precision_cap({"approx": {"value": "1.0", "precision": "machine"}}) == "machine"
+    assert precision_cap({"approx": {"value": huge, "precision": 30}}) == 30
+    assert precision_cap({"approx": {"value": huge, "precision": 30, "accuracy": "10"}}) == 30
+    assert precision_cap({"approx": {"value": huge, "accuracy": "10"}}) >= 29
     polynomial = {"call": "pow", "args": [{"sym": "sym_x"}, {"int": "2"}]}
     assert analytic_taylor_supported(polynomial, "sym_x", {"int": "0"}) is True
     assert analytic_taylor_supported({"call": "log", "args": [{"sym": "sym_x"}]}, "sym_x", {"int": "1"}) is False

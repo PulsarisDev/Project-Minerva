@@ -485,11 +485,38 @@ def _mapping(node: object) -> dict | None:
     return mapped
 
 
+def decode_wl(node: object):
+    if isinstance(node, WLString):
+        return node.value
+    if isinstance(node, WLSymbol):
+        name = node.full
+        return name.removeprefix("System`")
+    if isinstance(node, WLInt):
+        return int(node.value)
+    if isinstance(node, WLBigInteger):
+        return int(node.text)
+    if isinstance(node, WLReal):
+        return str(node.value)
+    if isinstance(node, WLBigReal):
+        return node.text
+    if isinstance(node, (WLFunction, WLAssociation)):
+        mapping = _mapping(node)
+        if mapping is not None:
+            return {key: decode_wl(value) for key, value in mapping.items()}
+        if isinstance(node, WLFunction) and symbol_full(node.head) == "System`List":
+            return [decode_wl(arg) for arg in node.args]
+    if isinstance(node, (int, str)):
+        return node
+    text = _text(node)
+    return text if text is not None else node
+
+
 def _checks(node: object, compiler: Compiler) -> list[dict]:
+    del compiler
     if not isinstance(node, WLFunction) or symbol_full(node.head) != "System`List":
         return []
     checks = []
     for item in node.args:
         body = _mapping(item) or {}
-        checks.append({key: _text(value) if _text(value) is not None else value for key, value in body.items()})
+        checks.append({key: decode_wl(value) for key, value in body.items()})
     return checks

@@ -3,6 +3,7 @@ from wolframclient.language.expression import WLSymbol
 from minerva.ir.models import IRError
 from minerva.ir.unparser import Compiler, compile_ast, compile_series, system
 from minerva.worker.conditions import close_formula, compile_formula, existential_status, wl_implied_query, wl_status_query
+from minerva.worker.derivative_check import derivative_outcome, precision_cap
 
 RESIDUAL = system("Rational")(1, 1_000_000)
 VERIFICATION = {
@@ -33,6 +34,7 @@ def build_program(
     query_seconds: int,
     symbols: dict,
     symbol_domains: dict | None = None,
+    wall_seconds: int = 120,
 ):
     del symbols
     domains = symbol_domains or {}
@@ -41,7 +43,16 @@ def build_program(
     computation = _operator_value(operator_id, arguments, compiler, assumptions)
     assumptions_wl = True if assumptions in (None, {"const": "true"}) else compile_formula(assumptions, compiler)
     value = WLSymbol("value")
-    residual = _verification(operator_id, arguments, compiler, value, assumptions_wl, query_seconds, domains)
+    residual = _verification(
+        operator_id,
+        arguments,
+        compiler,
+        value,
+        assumptions_wl,
+        query_seconds,
+        domains,
+        wall_seconds,
+    )
     blocked = _envelope(
         execution="precondition_blocked",
         solver="unevaluated",
@@ -67,6 +78,7 @@ def build_program(
             WLSymbol("generated"),
         ),
         system("CompoundExpression")(
+            system("Set")(WLSymbol("minervaStarted"), system("AbsoluteTime")()),
             system("Set")(WLSymbol("consistency"), consistency_expr),
             system("Set")(WLSymbol("validity"), validity_expr),
             system("If")(
@@ -235,10 +247,17 @@ def _series_input(arguments: dict) -> bool:
     return isinstance(expression, dict) and expression.get("kind") == "series"
 
 
-def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, assumptions_wl, query_seconds: int, domains: dict):
+def _verdict(status: str, evidence: str):
+    return system("Association")(
+        system("Rule")("status", status),
+        system("Rule")("evidence_kind", evidence),
+    )
+
+
+def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, assumptions_wl, query_seconds: int, domains: dict, wall_seconds: int):
     mode = VERIFICATION[operator_id]
     if mode == "none":
-        return "not_run"
+        return _verdict("not_run", "symbolic")
     compiled = {key: _compile_argument(item, compiler) for key, item in arguments.items() if not str(key).startswith("_")}
     if operator_id == "algebra.simplify" and _series_input(arguments):
         return _series_coefficient_check(compiled["expression"], value)
@@ -248,17 +267,21 @@ def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, 
             original = system("ReplaceAll")(compiled["expression"], compiled["rules"])
         return _identity(system("Subtract")(value, original), assumptions_wl, compiler, domains, query_seconds)
     if mode == "numeric_derivative":
-        variable = compiled["variable"]
-        step = system("Rational")(1, 10_000)
-        sample = system("ReplaceAll")(value, system("Rule")(variable, 1))
-        quotient = system("Divide")(
-            system("Subtract")(
-                system("ReplaceAll")(compiled["expression"], system("Rule")(variable, system("Plus")(1, step))),
-                system("ReplaceAll")(compiled["expression"], system("Rule")(variable, system("Subtract")(1, step))),
-            ),
-            system("Times")(2, step),
+        order = arguments.get("order", 1)
+        if isinstance(order, bool) or not isinstance(order, int):
+            order = 1
+        symbols = [WLSymbol(full) for (bucket, _key), full in compiler.forward.items() if bucket == "S"]
+        return derivative_outcome(
+            compiled["expression"],
+            compiled["variable"],
+            order,
+            value,
+            assumptions_wl,
+            wall_seconds,
+            variables=symbols,
+            cap=precision_cap(arguments.get("expression")),
+            own_clock=False,
         )
-        return _near_zero(system("Subtract")(sample, quotient))
     if mode == "integral_check":
         if "lower" in compiled and "upper" in compiled:
             numeric = system("Quiet")(system("Check")(
@@ -267,14 +290,14 @@ def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, 
             ))
             return system("If")(
                 system("SameQ")(numeric, WLSymbol("$Failed")),
-                "unknown",
+                _verdict("unknown", "numeric"),
                 _near_zero(system("Subtract")(system("N")(value), numeric)),
             )
         derivative = system("D")(value, compiled["variable"])
         return system("If")(
             system("FreeQ")(value, system("Integrate")),
             _near_zero(system("Expand")(system("Subtract")(derivative, compiled["expression"]))),
-            "unknown",
+            _verdict("unknown", "symbolic"),
         )
     if mode == "series_remainder":
         coefficient = system("Subtract")(
@@ -285,7 +308,7 @@ def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, 
         return system("If")(
             system("SameQ")(system("Head")(value), system("SeriesData")),
             _near_zero(system("Max")(system("Abs")(differences))),
-            "failed",
+            _verdict("failed", "numeric"),
         )
     if mode == "limit_probe":
         return _limit_probe(compiled["expression"], compiled["variable"], compiled["point"], arguments.get("direction"), arguments.get("point"), value)
@@ -314,7 +337,7 @@ def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, 
         return _near_zero(system("Max")(residual))
     if operator_id in {"algebra.solve", "calculus.extrema", "diffeq.ode", "diffeq.pde"}:
         return _solution_residual(operator_id, compiled, value)
-    return "not_run"
+    return _verdict("not_run", "symbolic")
 
 
 def _identity(difference, assumptions_wl, compiler: Compiler, domains: dict, seconds: int):
@@ -323,14 +346,14 @@ def _identity(difference, assumptions_wl, compiler: Compiler, domains: dict, sec
     proved = wl_status_query(statement, seconds)
     return system("If")(
         system("SameQ")(exact, 0),
-        "passed",
+        _verdict("passed", "symbolic"),
         system("Replace")(
             proved,
             system("List")(
-                system("Rule")("satisfiable", "passed"),
-                system("Rule")("inconsistent", "failed"),
-                system("Rule")("timeout", "unknown"),
-                system("Rule")("unevaluated", "unknown"),
+                system("Rule")("satisfiable", _verdict("passed", "symbolic")),
+                system("Rule")("inconsistent", _verdict("failed", "symbolic")),
+                system("Rule")("timeout", _verdict("unknown", "symbolic")),
+                system("Rule")("unevaluated", _verdict("unknown", "symbolic")),
             ),
         ),
     )
@@ -340,13 +363,13 @@ def _near_zero(difference):
     numeric = system("Quiet")(system("Check")(system("N")(difference), WLSymbol("$Failed")))
     return system("Which")(
         system("SameQ")(difference, 0),
-        "passed",
+        _verdict("passed", "symbolic"),
         system("And")(system("NumericQ")(numeric), system("LessEqual")(system("Abs")(numeric), RESIDUAL)),
-        "passed",
+        _verdict("passed", "numeric"),
         system("SameQ")(numeric, WLSymbol("$Failed")),
-        "unknown",
+        _verdict("unknown", "numeric"),
         True,
-        "failed",
+        _verdict("failed", "numeric"),
     )
 
 
@@ -394,7 +417,7 @@ def _limit_probe(expr, variable, point, direction, point_node, value):
     usable = system("VectorQ")(system("N")(system("List")(value, *samples)), system("NumericQ"))
     return system("If")(
         system("Or")(system("SameQ")(system("Head")(value), system("Limit")), system("Not")(usable)),
-        "unknown",
+        _verdict("unknown", "numeric"),
         _near_zero(residual),
     )
 
@@ -406,7 +429,7 @@ def _series_coefficient_check(series, value):
     return system("If")(
         system("SameQ")(system("Head")(value), system("SeriesData")),
         _near_zero(system("Max")(system("Abs")(system("Flatten")(system("List")(expanded))))),
-        "failed",
+        _verdict("failed", "numeric"),
     )
 
 
@@ -470,9 +493,9 @@ def _solution_residual(operator_id: str, compiled: dict, value):
     unevaluated = system("DSolve") if operator_id in {"diffeq.ode", "diffeq.pde"} else system("Solve")
     return system("Which")(
         system("SameQ")(value, system("List")()),
-        "passed",
+        _verdict("passed", "symbolic"),
         system("SameQ")(system("Head")(value), unevaluated),
-        "unknown",
+        _verdict("unknown", "symbolic"),
         True,
         _near_zero(_residual_of_solutions(_solution_equation(operator_id, compiled), value)),
     )
@@ -559,14 +582,14 @@ def _port(operator_id: str, arguments: dict, value):
     )
 
 
-def _check_record(operator_id: str, status):
-    return system("Association")(
-        system("Rule")("status", status),
+def _check_record(operator_id: str, outcome):
+    version = "2" if operator_id == "calculus.differentiate" else "1"
+    meta = system("Association")(
         system("Rule")("method", VERIFICATION[operator_id]),
-        system("Rule")("method_version", "1"),
-        system("Rule")("evidence_kind", "symbolic"),
+        system("Rule")("method_version", version),
         system("Rule")("scope", operator_id),
     )
+    return system("Join")(meta, outcome)
 
 
 def _envelope(*, execution, solver, ports, checks, generated):

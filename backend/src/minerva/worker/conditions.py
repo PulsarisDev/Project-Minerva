@@ -326,9 +326,15 @@ def _integer_bounds_conflict(formula: dict | None) -> bool:
             continue
         bounds.setdefault(left["sym"], []).append((item["call"], int(right["int"])))
     for pairs in bounds.values():
-        lowers = [bound for operator, bound in pairs if operator in {"gt", "ge"}]
-        uppers = [bound for operator, bound in pairs if operator in {"lt", "le"}]
-        if lowers and uppers and max(lowers) >= min(uppers):
+        lowers = [(operator, bound) for operator, bound in pairs if operator in {"gt", "ge"}]
+        uppers = [(operator, bound) for operator, bound in pairs if operator in {"lt", "le"}]
+        if not lowers or not uppers:
+            continue
+        lower_bound = max(bound for _operator, bound in lowers)
+        upper_bound = min(bound for _operator, bound in uppers)
+        lower_open = any(operator == "gt" for operator, bound in lowers if bound == lower_bound)
+        upper_open = any(operator == "lt" for operator, bound in uppers if bound == upper_bound)
+        if lower_bound > upper_bound or (lower_bound == upper_bound and (lower_open or upper_open)):
             return True
     return False
 

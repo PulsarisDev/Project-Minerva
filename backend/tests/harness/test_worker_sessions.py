@@ -23,7 +23,7 @@ def system(name: str):
     return WLSymbol(f"System`{name}")
 
 
-def envelope(status: str = "passed", execution: str = "succeeded", solver: str = "computed", generated: str = "satisfiable") -> dict:
+def envelope(status: str = "passed", execution: str = "succeeded", solver: str = "computed", generated: str = "satisfiable", evidence_kind: str | None = "symbolic") -> dict:
     expression = system("Association")(
         system("Rule")("execution", execution),
         system("Rule")("solver", solver),
@@ -40,7 +40,10 @@ def envelope(status: str = "passed", execution: str = "succeeded", solver: str =
                 )
             ),
         ),
-        system("Rule")("checks", system("List")(system("Association")(system("Rule")("status", status)))),
+        system("Rule")("checks", system("List")(system("Association")(
+            system("Rule")("status", status),
+            *([system("Rule")("evidence_kind", evidence_kind)] if evidence_kind is not None else []),
+        ))),
         system("Rule")(
             "conditions",
             system("Association")(
@@ -163,6 +166,15 @@ def test_not_run_and_inconsistent_generated_conditions_do_not_count_as_accepted(
         with pytest.raises(HarnessError):
             harness.read_record(session, record_id, role="premise")
         assert harness.read_record(session, record_id, role="verification_subject").record_id == record_id
+
+
+def test_missing_evidence_kind_is_not_stored_as_symbolic(harness: Harness):
+    runtime = ScriptedRuntime([envelope(evidence_kind=None)])
+    worker = Worker(REGISTRY, harness, runtime)
+    session = _session(harness)
+    result = worker.run(_task(session, "missing-evidence"))
+    assert result["outputs"]["result"]["acceptance_status"] == "needs_review"
+    assert result["checks"][0]["evidence_kind"] == "unspecified"
 
 
 def test_unsolved_symbolic_result_is_not_committed(harness: Harness):
@@ -343,7 +355,10 @@ def test_unmapped_object_is_archived_as_bytes_and_cannot_be_a_premise(harness: H
                 )
             ),
         ),
-        system("Rule")("checks", system("List")(system("Association")(system("Rule")("status", "passed")))),
+        system("Rule")("checks", system("List")(system("Association")(
+            system("Rule")("status", "passed"),
+            system("Rule")("evidence_kind", "symbolic"),
+        ))),
         system("Rule")(
             "conditions",
             system("Association")(

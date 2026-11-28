@@ -55,7 +55,7 @@ operators:
       - {name: derivative, kinds: [expression], relation: derivative}
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
-    verification: {mode: numeric_derivative, method: numeric_derivative, method_version: "1", evidence_kind: numeric, scope: sample_point}
+    verification: {mode: numeric_derivative, method: numeric_derivative, method_version: "2", evidence_kind: numeric, scope: sample_point}
     engine_object_adapters: []
 
   - id: calculus.integrate
