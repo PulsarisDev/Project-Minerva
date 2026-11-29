@@ -49,7 +49,7 @@ docs/
 
 ## 阅读顺序
 
-1. [架构与子层](architecture.md)：四层职责、执行模式和状态归属。
+1. [架构与子层](architecture.md)：主要职责、计算服务内部模块、执行模式和状态归属。
 2. [数学 IR](mathematics/ir.md) 与 [算子契约](mathematics/operators.md)：共同使用的数学内容。
 3. [Gap 1](contracts/01-planner-harness.md)、[Gap 2](contracts/02-harness-worker.md)、[Gap 3](contracts/03-worker-pool.md)：一次逻辑任务如何执行、提交并被继续使用。
 4. [版本路线图](roadmap.md)：各版本的目标、依赖、验收与后续研究方向。
@@ -59,8 +59,8 @@ docs/
 | 边界 | 已确定的设计 | 仍需定稿 |
 | --- | --- | --- |
 | Planner ↔ Harness | 逻辑任务、记录读取、会话生命周期、上下文、幂等、恢复与复核原则 | 服务信封、查询投影、错误编码、最小复核方法 |
-| Harness ↔ Worker | 自包含输入、准备与执行分离、不可变 Manifest、完整结果交付与提交分工 | 执行 DTO、错误映射、配置兑现、证据和接纳策略的调用接口 |
-| Worker ↔ Pool | WXF 封装、独占执行、清理后复用、故障淘汰与补充 | 清理确认协议、计时与背压、取消竞态、错误及健康指标 |
+| Harness ↔ Worker | 自包含输入、准备与执行分离、不可变 Manifest、完整结果交付、严格重放匹配、未支持配置明确拒绝 | 执行 DTO 和版本由 OpenSpec 固定；持久会话提交竞态仍在对应 Gap 收敛 |
+| Worker ↔ Pool | 进程内调用、独占复用、有界 FIFO、分阶段期限、取消竞态、有限补充、任务符号回收 | OpenSpec 固定具体字段、错误码及配置；真实 kernel 验证清理实现与连续运行效果 |
 
 每个 Gap 的待定项和验收场景在对应文档维护。完整服务契约需要同时满足三个边界，不能由某层自行填入未经定稿的解释。
 

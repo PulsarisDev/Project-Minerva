@@ -347,6 +347,8 @@ pow 表示主值幂，sqrt 表示主值平方根，surd 表示显式实根。化
 | payload_hash | 数学 payload 的规范化 JSON，或保留对象的原始 WXF 字节 |
 | record_hash | payload_hash、kind、type、validity、relation、series_semantics、symbol_map 与固定重建依赖的 record_id / record_hash |
 
+symbol_map 保留实际编译符号全名。任务作用域按 Manifest 生成并冻结，重放沿用原作用域；不同 Manifest 的作用域可以不同，因此即使数学内容相同，也不承诺相同 record_hash。此哈希标识具体材料，不实现跨任务数学等价去重。动态输出不同仍可能产生不同哈希，固定作用域不意味着数值结果必然逐字节一致。
+
 record_hash 排除可变的接纳状态、接纳依据、核查集合和消费授权。来源依赖与执行来源应另外保存，不能以内容哈希代替完整 provenance。
 
 请求幂等使用的 request_hash 及静态默认值展开由 [Gap 1](../contracts/01-planner-harness.md#36-请求身份) 定义；执行快照身份由 Gap 2 定义。它们复用这里的规范化算法，但不是数学 payload 的组成部分。

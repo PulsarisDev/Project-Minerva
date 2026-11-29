@@ -1,0 +1,54 @@
+{
+  "schema_version": "minerva.design-snapshot/1",
+  "captured_on": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "baseline_commit": "c472d11cb4b7801d637ebbb6433cb6b591f92c94",
+  "note": "Complete docs snapshot after the approved v2.1 decisions; source files are working-tree content, not claimed to be committed at baseline_commit.",
+  "files": [
+    {
+      "source": "docs/README.md",
+      "snapshot": "design-snapshot/docs/README.md",
+      "sha256": "f6fbef39138098567794654907c9f77a1104932bc5fb2d46c7dec1cad2cfa07b"
+    },
+    {
+      "source": "docs/architecture.md",
+      "snapshot": "design-snapshot/docs/architecture.md",
+      "sha256": "d4ece471cdbd6908a898e98618fc68870d92ae41e7dc87350bc3141bde3b1691"
+    },
+    {
+      "source": "docs/contracts/01-planner-harness.md",
+      "snapshot": "design-snapshot/docs/contracts/01-planner-harness.md",
+      "sha256": "716145d6b77e26417f8498a37ce7a2df38fb3ca8bc6ce865d93889627f17657c"
+    },
+    {
+      "source": "docs/contracts/02-harness-worker.md",
+      "snapshot": "design-snapshot/docs/contracts/02-harness-worker.md",
+      "sha256": "e1efd9e421a9247f21821c8deca9a71caab576d93e0b3329005ee61319adc834"
+    },
+    {
+      "source": "docs/contracts/03-worker-pool.md",
+      "snapshot": "design-snapshot/docs/contracts/03-worker-pool.md",
+      "sha256": "40cc6432c7a1dc640823a984bc2611a7515f69e33be4cb6fa1935c6022f3608b"
+    },
+    {
+      "source": "docs/mathematics/README.md",
+      "snapshot": "design-snapshot/docs/mathematics/README.md",
+      "sha256": "1b32c161fd7fdfe31632817c7fec0f44ca6d62ef9855929575078308122ec60a"
+    },
+    {
+      "source": "docs/mathematics/ir.md",
+      "snapshot": "design-snapshot/docs/mathematics/ir.md",
+      "sha256": "f241ceaf41c0c53d37e91678e9f1265434e80d54cfa1dc3d3af5e03e76609353"
+    },
+    {
+      "source": "docs/mathematics/operators.md",
+      "snapshot": "design-snapshot/docs/mathematics/operators.md",
+      "sha256": "78fe088276b1e032fceddee1be63388869a1e542bc8be0b8719f51aae2976c99"
+    },
+    {
+      "source": "docs/roadmap.md",
+      "snapshot": "design-snapshot/docs/roadmap.md",
+      "sha256": "3b921334e9688b612b42e49c19af9882f8aa91cdfd6988833cb48a8a0567dc9b"
+    }
+  ]
+}

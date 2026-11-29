@@ -115,5 +115,5 @@ TaskRequest 不能注入、禁用或修改必需核查。Registry 绑定允许�
 
 1. 将所有参数的类型、方向取值、函数元数与数值范围补成统一 schema；不能以自由对象替代约束。
 2. 统一核查返回的 proposition、scope、subjects 与 numeric_config，以及上游证据范围和用途准入的交接，见 Gap 2 的 HW-06。
-3. 明确哪些算子支持请求侧 precision / tolerance / seed，以及拒绝不支持配置的方式。
+3. 当前算子使用版本化默认数值与核查策略，未支持的显式 working_precision / tolerance / seed 由 prepare 明确拒绝；记录实际生效设置。后续必须逐算子补全配置能力、作用范围及验收，见 [路线图](../roadmap.md#明确保留的后续工作)，不能将暂时拒绝解释为永久不支持。
 4. 为增加的级数操作、复杂解分支和 engine_object adapter 单独定义版本化扩展；级数契约须固定标签授予路径、依据不足时的结局与 relation，和 IR-04 / HW-06 一致。
