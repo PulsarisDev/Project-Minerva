@@ -1,0 +1,19 @@
+{
+  "client_packages": {
+    "fastapi": "0.165.0",
+    "httpx": "0.28.1",
+    "pydantic": "2.14.4",
+    "uvicorn": "0.54.0",
+    "wolframclient": "1.4.0"
+  },
+  "cold_ready_ms": 29758.04933300242,
+  "container_platform": "linux/amd64",
+  "container_python_version": "Python 3.12.3",
+  "engine_version": "15.0.0 for Linux x86 (64-bit) (May 26, 2026)",
+  "host_platform": "macOS-15.3-arm64-arm-64bit",
+  "image": "minerva-v21-baseline:c472d11",
+  "image_id": "sha256:2fb6f696e3dfc47c1fad4d5b27b2a3f70a8f7c2a62aab08da24cbbb03409c40c",
+  "python_version_host": "3.12.13",
+  "size": 1,
+  "system_id": "Linux-x86-64"
+}

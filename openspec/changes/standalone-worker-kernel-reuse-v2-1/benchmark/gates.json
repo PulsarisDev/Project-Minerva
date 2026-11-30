@@ -1,0 +1,31 @@
+{
+  "schema_version": "minerva.v21-performance-gates/1",
+  "frozen_at_utc": "2026-11-30T06:01:26Z",
+  "source_commit": "c472d11cb4b7801d637ebbb6433cb6b591f92c94",
+  "fixture_sha256": "907542a39eff209aed89987fb2a3bb8d15a427e512f3fb9090b6768898ad47db",
+  "old_raw_sha256": {
+    "n1": "e82bb9f68aa3b2861ec63e681f3820ffd0047b27eefe91c81616df03cf781b00",
+    "n2": "4f6e68840ba45b789a3445eb3c50a2a8f11c26e451331503a763b5a61418353e"
+  },
+  "sampling": {
+    "repetitions_per_case": 30,
+    "case_count": 3,
+    "latency_population": "successful attempts only",
+    "throughput_denominator": "all sequential client wall time including failures",
+    "percentile_method": "nearest rank"
+  },
+  "rules": {
+    "n1": {
+      "success_p50_ms_max": 7286.443,
+      "success_p95_ms_max": 8806.931,
+      "sequential_success_throughput_per_s_min": 0.095701,
+      "failure_count_max": 0
+    },
+    "n2": {
+      "success_p50_ms_max": 5248.476,
+      "success_p95_ms_max": 11367.746,
+      "sequential_success_throughput_per_s_min": 0.081911,
+      "failure_count_max": 0
+    }
+  }
+}

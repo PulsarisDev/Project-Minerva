@@ -1,0 +1,39 @@
+{
+  "schema_version": "minerva.v21-benchmark-fixtures/1",
+  "source_commit": "c472d11cb4b7801d637ebbb6433cb6b591f92c94",
+  "cases": [
+    {
+      "id": "simplify_small",
+      "request": {
+        "ir_version": "minerva.task/2",
+        "context": {"symbols": {"sym_x": {"display_name": "x", "kind": "scalar", "domain": "reals"}}},
+        "operator": {"id": "algebra.simplify", "version": "1"},
+        "arguments": {"expression": {"call": "add", "args": [{"sym": "sym_x"}, {"sym": "sym_x"}]}},
+        "publish": {"ports": ["result"]}
+      },
+      "expected_execution_status": "succeeded"
+    },
+    {
+      "id": "differentiate_small",
+      "request": {
+        "ir_version": "minerva.task/2",
+        "context": {"symbols": {"sym_x": {"display_name": "x", "kind": "scalar", "domain": "reals"}}},
+        "operator": {"id": "calculus.differentiate", "version": "1"},
+        "arguments": {"expression": {"call": "pow", "args": [{"sym": "sym_x"}, {"int": "3"}]}, "variable": "sym_x"},
+        "publish": {"ports": ["derivative"]}
+      },
+      "expected_execution_status": "succeeded"
+    },
+    {
+      "id": "series_small",
+      "request": {
+        "ir_version": "minerva.task/2",
+        "context": {"symbols": {"sym_x": {"display_name": "x", "kind": "scalar", "domain": "reals"}}},
+        "operator": {"id": "calculus.series", "version": "1"},
+        "arguments": {"expression": {"call": "exp", "args": [{"sym": "sym_x"}]}, "variable": "sym_x", "point": {"int": "0"}, "max_power": 2},
+        "publish": {"ports": ["series"]}
+      },
+      "expected_execution_status": "succeeded"
+    }
+  ]
+}
