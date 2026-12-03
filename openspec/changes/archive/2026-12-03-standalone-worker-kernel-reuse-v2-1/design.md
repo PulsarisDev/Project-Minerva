@@ -130,7 +130,7 @@ scope 格式固定为 ``Minerva`Task<32个小写十六进制字符>` ``；S/P/Q/
 
 为了支持“完整结果后清理失败仍成功”，结果 bytes 必须存放在宿主持有区，不能让回收异常覆盖它。结果是否先完成与取消通过同一锁 / 状态转换裁决。检查只能证明受控任务契约下的回收，不构成任意程序沙箱。
 
-真实 Engine 上先做受控验证：S/P/Q/G 嵌套名称、生成参数、残留 helper、未知 WXF 对象、Remove 后映射可读以及清理超时。若具体 WL 封装不能通过这些验证，不得降低确认标准后直接复用；先修正实现。不使用全局 ClearAll 或周期重启来掩盖局部化失败。唯一任务表达式会进入 Derivative、Numeric、Simplify、Symbolic 缓存；表长上限不能阻止 `MemoryInUse` 按次增长，按任务 `ClearSystemCache` 又与“不用缓存重置代替局部化”冲突。内核启动时关闭这四类缓存并读回确认，清理路径不调用 `ClearSystemCache`。8.4 尚未运行。通过界限定为：1002 次全部成功且同一 PID，任务 25 与任务 1001 的 Global 符号数相同，这两次采样之间 `MemoryInUse` 增量不超过 256 KiB、RSS 增量不超过 1024 KiB，任务 902–1001 的成功 p50 不超过任务 25–124 的成功 p50 的 1.25 倍。
+真实 Engine 上先做受控验证：S/P/Q/G 嵌套名称、生成参数、残留 helper、未知 WXF 对象、Remove 后映射可读以及清理超时。若具体 WL 封装不能通过这些验证，不得降低确认标准后直接复用；先修正实现。不使用全局 ClearAll 或周期重启来掩盖局部化失败。唯一任务表达式会进入 Derivative、Numeric、Simplify、Symbolic 缓存；表长上限不能阻止 `MemoryInUse` 按次增长，按任务 `ClearSystemCache` 又与“不用缓存重置代替局部化”冲突。内核启动时关闭这四类缓存并读回确认，清理路径不调用 `ClearSystemCache`。通过界限定为：1002 次全部成功且同一 PID，任务 25 与任务 1001 的 Global 符号数相同，这两次采样之间 `MemoryInUse` 增量不超过 256 KiB、RSS 增量不超过 1024 KiB，任务 902–1001 的成功 p50 不超过任务 25–124 的成功 p50 的 1.25 倍。该界限写在 `c49d72d`，随后的实测记录见 `verification/8.4.md`。
 
 ### 5. Pool 状态、容量与恢复（WP-04 / WP-05）
 
