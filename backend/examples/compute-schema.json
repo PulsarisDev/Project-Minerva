@@ -1,0 +1,1885 @@
+{
+  "$defs": {
+    "Acceptance": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "policy_version": {
+          "const": "minerva.acceptance/1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "check_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Check Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "basis",
+        "policy_version",
+        "check_ids"
+      ],
+      "title": "Acceptance",
+      "type": "object"
+    },
+    "CheckRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "check_id": {
+          "title": "Check Id",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "method_version": {
+          "title": "Method Version",
+          "type": "string"
+        },
+        "proposition": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "assumptions": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "evidence_kind": {
+          "title": "Evidence Kind",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "numeric_config": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Numeric Config",
+          "type": "object"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/CheckSubject"
+          },
+          "title": "Subjects",
+          "type": "array"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Diagnostics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "check_id",
+        "method",
+        "method_version",
+        "proposition",
+        "assumptions",
+        "status",
+        "evidence_kind",
+        "scope",
+        "numeric_config",
+        "subjects",
+        "diagnostics"
+      ],
+      "title": "CheckRecord",
+      "type": "object"
+    },
+    "CheckSubject": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "record_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Record Hash",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_id",
+        "record_hash",
+        "role"
+      ],
+      "title": "CheckSubject",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "minLength": 1,
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "proposition": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "assumptions": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "evidence_kind": {
+          "title": "Evidence Kind",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "independent_check_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Independent Check Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim_id",
+        "proposition",
+        "assumptions",
+        "evidence_kind",
+        "scope",
+        "depends_on",
+        "independent_check_refs"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "ComputeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.compute-request/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/minerva__compute__models__OperatorRef"
+        },
+        "symbols": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "title": "Symbols",
+          "type": "object"
+        },
+        "assumptions": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputDefinition"
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "definitions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputDefinition"
+          },
+          "title": "Definitions",
+          "type": "object"
+        },
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "publish": {
+          "$ref": "#/$defs/minerva__compute__models__PublishSpec"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationSpec"
+        },
+        "policies": {
+          "$ref": "#/$defs/PolicySpec"
+        },
+        "limits": {
+          "$ref": "#/$defs/minerva__compute__models__LimitSpec"
+        }
+      },
+      "required": [
+        "schema_version",
+        "operator",
+        "arguments",
+        "publish"
+      ],
+      "title": "ComputeRequest",
+      "type": "object"
+    },
+    "ComputeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.compute-response/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionManifest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "manifest",
+        "outcome",
+        "error"
+      ],
+      "title": "ComputeResponse",
+      "type": "object"
+    },
+    "ContractVersions": {
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "const": "minerva.runtime/3",
+          "title": "Runtime",
+          "type": "string"
+        },
+        "operator_id": {
+          "title": "Operator Id",
+          "type": "string"
+        },
+        "operator_version": {
+          "title": "Operator Version",
+          "type": "string"
+        },
+        "operator_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Operator Digest",
+          "type": "string"
+        },
+        "compiler": {
+          "const": "minerva.compiler/3",
+          "title": "Compiler",
+          "type": "string"
+        },
+        "compiler_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Compiler Digest",
+          "type": "string"
+        },
+        "parser": {
+          "const": "minerva.parser/3",
+          "title": "Parser",
+          "type": "string"
+        },
+        "parser_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Parser Digest",
+          "type": "string"
+        },
+        "verification_method": {
+          "title": "Verification Method",
+          "type": "string"
+        },
+        "verification_version": {
+          "title": "Verification Version",
+          "type": "string"
+        },
+        "verification_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Verification Digest",
+          "type": "string"
+        },
+        "acceptance": {
+          "const": "minerva.acceptance/1",
+          "title": "Acceptance",
+          "type": "string"
+        },
+        "canonicalization": {
+          "const": "minerva.jcs/1",
+          "title": "Canonicalization",
+          "type": "string"
+        },
+        "defaults": {
+          "const": "minerva.defaults/3",
+          "title": "Defaults",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runtime",
+        "operator_id",
+        "operator_version",
+        "operator_digest",
+        "compiler",
+        "compiler_digest",
+        "parser",
+        "parser_digest",
+        "verification_method",
+        "verification_version",
+        "verification_digest",
+        "acceptance",
+        "canonicalization",
+        "defaults"
+      ],
+      "title": "ContractVersions",
+      "type": "object"
+    },
+    "Correlation": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "context_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Revision"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "title": "Correlation",
+      "type": "object"
+    },
+    "EffectiveLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "wall_time_ms": {
+          "exclusiveMinimum": 0,
+          "title": "Wall Time Ms",
+          "type": "integer"
+        },
+        "output_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Output Bytes",
+          "type": "integer"
+        },
+        "condition_total_ms": {
+          "exclusiveMinimum": 0,
+          "title": "Condition Total Ms",
+          "type": "integer"
+        },
+        "condition_query_ms": {
+          "exclusiveMinimum": 0,
+          "title": "Condition Query Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "wall_time_ms",
+        "output_bytes",
+        "condition_total_ms",
+        "condition_query_ms"
+      ],
+      "title": "EffectiveLimits",
+      "type": "object"
+    },
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_version": {
+          "minLength": 1,
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "system_id": {
+          "minLength": 1,
+          "title": "System Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "system_id"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
+    "ErrorInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "malformed_json",
+            "duplicate_key",
+            "request_too_large",
+            "validation_failed",
+            "unsupported_configuration",
+            "manifest_invalid",
+            "replay_incompatible",
+            "queue_full",
+            "queue_timeout",
+            "pool_unavailable",
+            "execution_timeout",
+            "kernel_failed",
+            "protocol_error",
+            "internal_error",
+            "output_limit_exceeded",
+            "cancelled",
+            "cleanup_failed",
+            "cleanup_timeout",
+            "termination_unconfirmed"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "validation",
+            "preparation",
+            "queue",
+            "execution",
+            "serialization",
+            "cleanup",
+            "termination",
+            "replay"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Code"
+        },
+        "message": {
+          "maxLength": 500,
+          "title": "Message",
+          "type": "string"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        }
+      },
+      "required": [
+        "code",
+        "stage",
+        "message"
+      ],
+      "title": "ErrorInfo",
+      "type": "object"
+    },
+    "EvaluationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "arithmetic": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "approximate"
+          ],
+          "title": "Arithmetic",
+          "type": "string"
+        },
+        "working_precision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Working Precision"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        }
+      },
+      "title": "EvaluationSpec",
+      "type": "object"
+    },
+    "EvidenceSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "acceptance_status": {
+          "title": "Acceptance Status",
+          "type": "string"
+        },
+        "policy_version": {
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "check_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Check Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "basis",
+        "acceptance_status",
+        "policy_version",
+        "claims",
+        "check_refs"
+      ],
+      "title": "EvidenceSummary",
+      "type": "object"
+    },
+    "ExecutionContextData": {
+      "additionalProperties": false,
+      "properties": {
+        "symbols": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "title": "Symbols",
+          "type": "object"
+        },
+        "shared_assumptions": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Shared Assumptions",
+          "type": "array"
+        },
+        "local_assumptions": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Local Assumptions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "symbols",
+        "shared_assumptions",
+        "local_assumptions"
+      ],
+      "title": "ExecutionContextData",
+      "type": "object"
+    },
+    "ExecutionInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.execution-input/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Request Hash",
+          "type": "string"
+        },
+        "source_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComputeRequest"
+            },
+            {
+              "$ref": "#/$defs/TaskRequest"
+            }
+          ],
+          "title": "Source Request"
+        },
+        "correlation": {
+          "$ref": "#/$defs/Correlation"
+        },
+        "context": {
+          "$ref": "#/$defs/ExecutionContextData"
+        },
+        "operator": {
+          "$ref": "#/$defs/minerva__compute__models__OperatorRef"
+        },
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "publish": {
+          "$ref": "#/$defs/minerva__compute__models__PublishSpec"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationSpec"
+        },
+        "policies": {
+          "$ref": "#/$defs/PolicySpec"
+        },
+        "limits": {
+          "$ref": "#/$defs/minerva__compute__models__LimitSpec"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FrozenInput"
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "reconstruction": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FrozenInput"
+          },
+          "title": "Reconstruction",
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_hash",
+        "source_request",
+        "correlation",
+        "context",
+        "operator",
+        "arguments",
+        "publish",
+        "evaluation",
+        "policies",
+        "limits",
+        "inputs",
+        "reconstruction"
+      ],
+      "title": "ExecutionInput",
+      "type": "object"
+    },
+    "ExecutionManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.manifest/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "manifest_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Hash",
+          "type": "string"
+        },
+        "execution_input": {
+          "$ref": "#/$defs/ExecutionInput"
+        },
+        "effective_limits": {
+          "$ref": "#/$defs/EffectiveLimits"
+        },
+        "numeric_policy": {
+          "$ref": "#/$defs/NumericPolicy"
+        },
+        "contracts": {
+          "$ref": "#/$defs/ContractVersions"
+        },
+        "environment": {
+          "$ref": "#/$defs/EngineEnvironment"
+        },
+        "scope": {
+          "pattern": "^Minerva`Task[0-9a-f]{32}`$",
+          "title": "Scope",
+          "type": "string"
+        },
+        "symbol_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Symbol Map",
+          "type": "object"
+        },
+        "generated_parameter_rules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Generated Parameter Rules",
+          "type": "object"
+        },
+        "obligations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Obligations",
+          "type": "object"
+        },
+        "program_wxf_base64": {
+          "minLength": 1,
+          "title": "Program Wxf Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "manifest_hash",
+        "execution_input",
+        "effective_limits",
+        "numeric_policy",
+        "contracts",
+        "environment",
+        "scope",
+        "symbol_map",
+        "generated_parameter_rules",
+        "obligations",
+        "program_wxf_base64"
+      ],
+      "title": "ExecutionManifest",
+      "type": "object"
+    },
+    "ExecutionOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.outcome/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt Id"
+        },
+        "manifest_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manifest Hash"
+        },
+        "phase": {
+          "enum": [
+            "preparation",
+            "execution"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "execution_status": {
+          "enum": [
+            "succeeded",
+            "precondition_blocked",
+            "validation_failed",
+            "timed_out",
+            "resource_exceeded",
+            "engine_failed",
+            "cancelled",
+            "not_executed"
+          ],
+          "title": "Execution Status",
+          "type": "string"
+        },
+        "solver_outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "computed",
+                "empty_solution_set",
+                "no_symbolic_solution_found",
+                "unevaluated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Solver Outcome"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/OutputRecord"
+          },
+          "title": "Outputs",
+          "type": "object"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckRecord"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_numeric_config": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Effective Numeric Config",
+          "type": "object"
+        },
+        "timings_ms": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Timings Ms",
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "attempt_id",
+        "manifest_hash",
+        "phase",
+        "execution_status",
+        "solver_outcome",
+        "error",
+        "outputs",
+        "checks",
+        "support",
+        "environment",
+        "effective_numeric_config",
+        "timings_ms"
+      ],
+      "title": "ExecutionOutcome",
+      "type": "object"
+    },
+    "FrozenInput": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "minLength": 1,
+          "title": "Object Id",
+          "type": "string"
+        },
+        "record_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Record Hash",
+          "type": "string"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "kind": {
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "type": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Type",
+          "type": "object"
+        },
+        "payload": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "validity": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Validity",
+          "type": "array"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "series_semantics": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Series Semantics"
+        },
+        "defines_symbol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Defines Symbol"
+        },
+        "role": {
+          "enum": [
+            "premise",
+            "verification_subject"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "input_definition",
+            "declared_assumption",
+            "verified_record"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "symbol_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Symbol Map",
+          "type": "object"
+        },
+        "reconstruction": {
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "title": "Reconstruction",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Provenance",
+          "type": "object"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "raw_wxf_base64": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Wxf Base64"
+        }
+      },
+      "required": [
+        "object_id",
+        "record_hash",
+        "payload_hash",
+        "kind",
+        "type",
+        "payload",
+        "validity",
+        "relation",
+        "series_semantics",
+        "defines_symbol",
+        "role",
+        "origin",
+        "symbol_map",
+        "reconstruction",
+        "provenance",
+        "evidence"
+      ],
+      "title": "FrozenInput",
+      "type": "object"
+    },
+    "InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "type": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Type",
+          "type": "object"
+        },
+        "payload": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "validity": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Validity",
+          "type": "array"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "series_semantics": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Series Semantics"
+        },
+        "reconstruction": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reconstruction",
+          "type": "array"
+        },
+        "defines_symbol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Defines Symbol"
+        }
+      },
+      "required": [
+        "kind",
+        "payload"
+      ],
+      "title": "InputDefinition",
+      "type": "object"
+    },
+    "InputRef": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "title": "InputRef",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "NumericPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "arithmetic": {
+          "enum": [
+            "exact",
+            "approximate"
+          ],
+          "title": "Arithmetic",
+          "type": "string"
+        },
+        "working_precision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Working Precision"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tolerance"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        },
+        "check_config": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Check Config",
+          "type": "object"
+        }
+      },
+      "required": [
+        "arithmetic",
+        "working_precision",
+        "tolerance",
+        "seed",
+        "check_config"
+      ],
+      "title": "NumericPolicy",
+      "type": "object"
+    },
+    "ObjectRef": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "minLength": 1,
+          "title": "Object Id",
+          "type": "string"
+        },
+        "record_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Record Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_id",
+        "record_hash"
+      ],
+      "title": "ObjectRef",
+      "type": "object"
+    },
+    "OutputRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "type": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Type",
+          "type": "object"
+        },
+        "payload": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "raw_wxf_base64": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw Wxf Base64"
+        },
+        "payload_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Payload Hash",
+          "type": "string"
+        },
+        "record_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Record Hash",
+          "type": "string"
+        },
+        "validity": {
+          "items": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Validity",
+          "type": "array"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JsonValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "series_semantics": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Series Semantics"
+        },
+        "symbol_map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Symbol Map",
+          "type": "object"
+        },
+        "reconstruction": {
+          "items": {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          "title": "Reconstruction",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Provenance",
+          "type": "object"
+        },
+        "acceptance": {
+          "$ref": "#/$defs/Acceptance"
+        }
+      },
+      "required": [
+        "object_id",
+        "kind",
+        "type",
+        "payload",
+        "raw_wxf_base64",
+        "payload_hash",
+        "record_hash",
+        "validity",
+        "relation",
+        "series_semantics",
+        "symbol_map",
+        "reconstruction",
+        "provenance",
+        "acceptance"
+      ],
+      "title": "OutputRecord",
+      "type": "object"
+    },
+    "PolicySpec": {
+      "additionalProperties": false,
+      "properties": {
+        "input_validity": {
+          "default": "require_implied",
+          "enum": [
+            "require_implied",
+            "narrow_scope"
+          ],
+          "title": "Input Validity",
+          "type": "string"
+        },
+        "assumption_consistency": {
+          "const": "require_satisfiable",
+          "default": "require_satisfiable",
+          "title": "Assumption Consistency",
+          "type": "string"
+        },
+        "generated_conditions": {
+          "const": "preserve",
+          "default": "preserve",
+          "title": "Generated Conditions",
+          "type": "string"
+        }
+      },
+      "title": "PolicySpec",
+      "type": "object"
+    },
+    "PreparationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "minerva.preparation/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "precondition_blocked",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionManifest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "schema_version",
+        "status"
+      ],
+      "title": "PreparationResult",
+      "type": "object"
+    },
+    "TaskContext": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revision"
+        },
+        "symbols": {
+          "additionalProperties": true,
+          "title": "Symbols",
+          "type": "object"
+        },
+        "local_assumptions": {
+          "items": {},
+          "title": "Local Assumptions",
+          "type": "array"
+        }
+      },
+      "title": "TaskContext",
+      "type": "object"
+    },
+    "TaskRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ir_version": {
+          "const": "minerva.task/2",
+          "title": "Ir Version",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "context": {
+          "$ref": "#/$defs/TaskContext"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputRef"
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "operator": {
+          "$ref": "#/$defs/minerva__ir__models__OperatorRef"
+        },
+        "arguments": {
+          "additionalProperties": true,
+          "title": "Arguments",
+          "type": "object"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationSpec"
+        },
+        "policies": {
+          "$ref": "#/$defs/PolicySpec"
+        },
+        "publish": {
+          "$ref": "#/$defs/minerva__ir__models__PublishSpec"
+        },
+        "limits": {
+          "$ref": "#/$defs/minerva__ir__models__LimitSpec"
+        }
+      },
+      "required": [
+        "ir_version",
+        "operator",
+        "arguments",
+        "publish"
+      ],
+      "title": "TaskRequest",
+      "type": "object"
+    },
+    "minerva__compute__models__LimitSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "wall_time_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wall Time Ms"
+        },
+        "output_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Bytes"
+        },
+        "condition_total_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Total Ms"
+        },
+        "condition_query_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Query Ms"
+        }
+      },
+      "title": "LimitSpec",
+      "type": "object"
+    },
+    "minerva__compute__models__OperatorRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "OperatorRef",
+      "type": "object"
+    },
+    "minerva__compute__models__PublishSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "ports": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports"
+      ],
+      "title": "PublishSpec",
+      "type": "object"
+    },
+    "minerva__ir__models__LimitSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "wall_time_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wall Time Ms"
+        },
+        "memory_mb": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Mb"
+        },
+        "output_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Bytes"
+        },
+        "condition_total_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Total Ms"
+        },
+        "condition_query_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Query Ms"
+        }
+      },
+      "title": "LimitSpec",
+      "type": "object"
+    },
+    "minerva__ir__models__OperatorRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "OperatorRef",
+      "type": "object"
+    },
+    "minerva__ir__models__PublishSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "ports": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports"
+      ],
+      "title": "PublishSpec",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ComputeRequest"
+    },
+    {
+      "$ref": "#/$defs/ComputeResponse"
+    },
+    {
+      "$ref": "#/$defs/ExecutionInput"
+    },
+    {
+      "$ref": "#/$defs/PreparationResult"
+    },
+    {
+      "$ref": "#/$defs/ExecutionManifest"
+    },
+    {
+      "$ref": "#/$defs/ExecutionOutcome"
+    },
+    {
+      "$ref": "#/$defs/ErrorInfo"
+    }
+  ]
+}

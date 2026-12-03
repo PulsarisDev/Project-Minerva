@@ -1,4 +1,3 @@
-import os
 import uuid
 from decimal import Decimal
 
@@ -8,7 +7,7 @@ from wolframclient.language.expression import WLSymbol
 
 from minerva.ir.unparser import export_wxf, system
 from minerva.ir.wxf_reader import WLAssociation, WLFunction, WLString, read_wxf, unwrap_transport
-from minerva.runtime.client import HttpKernelRuntime
+from minerva.runtime.wolfram_kernel import WolframKernel
 from minerva.worker.derivative_check import VERIFICATION_BUDGET_SECONDS, derivative_outcome
 from minerva.worker.programs import _check_record, _near_zero
 
@@ -27,12 +26,26 @@ def _assoc(node):
     return node
 
 
-def _kernel(expr, seconds: int = 110):
-    runtime = HttpKernelRuntime(os.environ.get("WOLFRAM_POOL_URL", "http://127.0.0.1:8088"))
-    response = runtime.evaluate(export_wxf(expr), seconds, 2_000_000)
-    import base64
+_ENGINE: WolframKernel | None = None
 
-    return _assoc(unwrap_transport(read_wxf(base64.b64decode(response["wxf_base64"]))))
+
+def _engine() -> WolframKernel:
+    global _ENGINE
+    if _ENGINE is None:
+        _ENGINE = WolframKernel()
+    return _ENGINE
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _close_engine():
+    yield
+    if _ENGINE is not None:
+        _ENGINE.terminate(timeout_ms=5_000)
+
+
+def _kernel(expr, seconds: int = 110):
+    raw = _engine().evaluate(export_wxf(expr), timeout_ms=seconds * 1000)
+    return _assoc(unwrap_transport(read_wxf(raw)))
 
 
 def _task(worker, operator: str, arguments: dict, port: str, assumptions: list | None = None) -> dict:
@@ -168,7 +181,7 @@ def test_low_precision_is_unknown_and_large_magnitude_keeps_its_digits(worker):
     )
     assert vague["execution_status"] == "succeeded", vague
     assert vague["outputs"]["derivative"]["acceptance_status"] == "needs_review"
-    assert vague["checks"][0]["reason"] == "insufficient_precision"
+    assert "insufficient_precision" in vague["checks"][0]["diagnostics"]
 
     huge = "1" + "0" * 20
     sharp = worker.run(
@@ -196,7 +209,7 @@ def test_internal_budget_keeps_the_derivative_candidate(worker, monkeypatch):
     )
     assert result["execution_status"] == "succeeded", result
     assert result["outputs"]["derivative"]["acceptance_status"] == "needs_review"
-    assert result["checks"][0]["reason"] == "verification_budget_exhausted"
+    assert "verification_budget_exhausted" in result["checks"][0]["diagnostics"]
     assert VERIFICATION_BUDGET_SECONDS == 10
 
 
@@ -234,7 +247,7 @@ def test_restricted_domain_and_unsupported_order(worker):
         )
     )
     assert high["execution_status"] == "succeeded", high
-    assert high["checks"][0]["reason"] == "unsupported_order"
+    assert "unsupported_order" in high["checks"][0]["diagnostics"]
     assert high["outputs"]["derivative"]["acceptance_status"] == "needs_review"
     low = worker.run(
         _task(worker, 

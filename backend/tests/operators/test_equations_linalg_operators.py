@@ -2,8 +2,6 @@ import uuid
 
 import pytest
 
-from minerva.worker import Worker
-
 pytestmark = pytest.mark.wolfram
 
 SYMBOLS = {
@@ -13,7 +11,7 @@ SYMBOLS = {
 }
 
 
-def run(worker: Worker, operator: str, arguments: dict, port: str):
+def run(worker, operator: str, arguments: dict, port: str):
     result = worker.run(
         {
             "ir_version": "minerva.task/2",
@@ -27,7 +25,7 @@ def run(worker: Worker, operator: str, arguments: dict, port: str):
     return result
 
 
-def test_linear_algebra_and_transforms(worker: Worker):
+def test_linear_algebra_and_transforms(worker):
     solved = run(
         worker,
         "linalg.linear_solve",
@@ -69,7 +67,7 @@ CASES = [
 
 
 @pytest.mark.parametrize(("operator", "arguments", "port"), CASES)
-def test_each_equation_operator_has_several_accepted_results(worker: Worker, operator, arguments, port):
+def test_each_equation_operator_has_several_accepted_results(worker, operator, arguments, port):
     result = run(worker, operator, arguments, port)
     assert result["outputs"][port]["acceptance_status"] == "accepted", result
 
@@ -93,7 +91,7 @@ def _eq(left: dict, right: dict) -> dict:
     return {"call": "eq", "args": [left, right]}
 
 
-def _session_task(worker: Worker, operator: str, arguments: dict, port: str, limits: dict | None = None):
+def _session_task(worker, operator: str, arguments: dict, port: str, limits: dict | None = None):
     session = worker.harness.create_session()
     worker.harness.create_context_revision(session, expected_revision=0, symbols=SYMBOLS, shared_assumptions=[])
     payload = {
@@ -110,7 +108,7 @@ def _session_task(worker: Worker, operator: str, arguments: dict, port: str, lim
     return worker.run(payload), session
 
 
-def test_ode_and_pde_back_substitution(worker: Worker):
+def test_ode_and_pde_back_substitution(worker):
     growth, growth_session = _session_task(
         worker,
         "diffeq.ode",

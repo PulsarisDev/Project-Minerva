@@ -21,21 +21,28 @@ SAMPLE_LIMIT = 399
 
 _TEMPLATE = r"""
 mdApprox[mdN_] := Module[{p, a, shown, text},
-  If[!NumericQ[mdN] || !FreeQ[mdN, DirectedInfinity | Indeterminate | ComplexInfinity],
-    Return[<|"value" -> "0", "precision" -> "0", "accuracy" -> "0"|>]
-  ];
-  p = Precision[mdN];
-  a = Accuracy[mdN];
-  shown = If[FreeQ[p, DirectedInfinity], mdN, N[mdN, 24]];
-  text = If[TrueQ[mdN == 0], "0", StringReplace[ToString[CForm[shown]], WhitespaceCharacter -> ""]];
-  <|
-    "value" -> text,
-    "precision" -> If[MachineNumberQ[mdN], "machine", If[FreeQ[p, DirectedInfinity], ToString[InputForm[N[p, 6]]], "inf"]],
-    "accuracy" -> If[NumericQ[a] && FreeQ[a, DirectedInfinity], ToString[InputForm[N[a, 6]]], "inf"]
-  |>
+  Internal`WithLocalSettings[Null,
+    (
+      If[!NumericQ[mdN] || !FreeQ[mdN, DirectedInfinity | Indeterminate | ComplexInfinity],
+        Return[<|"value" -> "0", "precision" -> "0", "accuracy" -> "0"|>]
+      ];
+      p = Precision[mdN];
+      a = Accuracy[mdN];
+      shown = If[FreeQ[p, DirectedInfinity], mdN, N[mdN, 24]];
+      text = If[TrueQ[mdN == 0], "0", StringReplace[ToString[CForm[shown]], WhitespaceCharacter -> ""]];
+      <|
+        "value" -> text,
+        "precision" -> If[MachineNumberQ[mdN], "machine", If[FreeQ[p, DirectedInfinity], ToString[InputForm[N[p, 6]]], "inf"]],
+        "accuracy" -> If[NumericQ[a] && FreeQ[a, DirectedInfinity], ToString[InputForm[N[a, 6]]], "inf"]
+      |>
+    ),
+    Clear[p, a, shown, text]
+  ]
 ];
 Catch[
   Module[{budget, unknown, pack, scan, attempt, start, first},
+    Internal`WithLocalSettings[Null,
+    (
     unknown[reason_] := <|
       "status" -> "unknown",
       "evidence_kind" -> "numeric",
@@ -76,6 +83,8 @@ Catch[
     |>;
     scan[prec_] := Module[
       {finiteQ, clearQ, endpointAway, endpointPositive, branchAt, sameBranchQ, instances, anyPassed, seen, count, result},
+      Internal`WithLocalSettings[Null,
+      (
       finiteQ[v_] := NumericQ[v] && Element[v, Reals] && FreeQ[v, DirectedInfinity | Indeterminate | ComplexInfinity];
       endpointAway[arg_, var_, a_, b_] := Module[{ua, ub},
         If[FreeQ[arg, var], True,
@@ -124,8 +133,8 @@ Catch[
       instances = If[ListQ[mdCenters], mdCenters,
         If[mdAssumptions === True, Map[{mdVar -> #} &, {-1, 1/2, 2}],
           Module[{inst, left, limit},
-            left = TimeRemaining[];
-            limit = If[NumericQ[left], Max[left - 1/5, 1/20], 2];
+            left = Max[0, Min[mdBudgetSeconds, mdWall - (AbsoluteTime[] - minervaStarted)]];
+            limit = If[left > 2, 2, Max[left - 1/5, 1/20]];
             inst = TimeConstrained[FindInstance[mdAssumptions, mdVars, Reals, 3], limit, $Failed];
             If[inst === $Failed || !ListQ[inst] || inst === {}, Throw[unknown["sample_budget_exhausted"], "deriv"]];
             inst
@@ -139,6 +148,8 @@ Catch[
       result = Catch[
         Scan[Function[rules,
           Module[{k, h, nodesOf, admissibleQ, measure, outcome = None, blocked = False},
+            Internal`WithLocalSettings[Null,
+            (
             nodesOf[step_] := Table[(mdVar /. rules) + (mdOrder/2 - i)*step, {i, 0, mdOrder}];
             admissibleQ[step_] := Module[{nodes, left, right, kept},
               nodes = nodesOf[step];
@@ -202,19 +213,28 @@ Catch[
               ],
             {k, 0, 16}];
             outcome
+            ),
+            Clear[k, h, nodesOf, admissibleQ, measure]
+            ]
           ]
         ], instances];
         If[anyPassed =!= None, anyPassed, If[seen, unknown["insufficient_precision"], unknown["no_usable_sample"]]],
         "center"
       ];
       result
+      ),
+      Clear[finiteQ, clearQ, endpointAway, endpointPositive, branchAt, sameBranchQ]
+      ]
     ];
     start = Which[mdCap === "machine", MachinePrecision, mdCap === "exact", 32, True, mdCap];
     attempt[p_] := scan[p];
     first = TimeConstrained[attempt[start], budget, unknown["verification_budget_exhausted"]];
     If[mdCap === "exact" && first["status"] === "unknown" && first["reason"] === "insufficient_precision",
-      TimeConstrained[attempt[64], Max[TimeRemaining[] - 1/5, 1/20], unknown["verification_budget_exhausted"]],
+      TimeConstrained[attempt[64], Max[Min[mdBudgetSeconds, mdWall - (AbsoluteTime[] - minervaStarted)] - 1/5, 1/20], unknown["verification_budget_exhausted"]],
       first
+    ]
+    ),
+    Clear[unknown, pack, scan, attempt]
     ]
   ],
   "deriv"
@@ -314,4 +334,13 @@ def derivative_outcome(
         wlexpr(_TEMPLATE),
         ]
     )
-    return system("CompoundExpression")(*steps)
+    local_names = [
+        "mdF", "mdVar", "mdCand", "mdAssumptions", "mdOrder", "mdVars",
+        "mdCenters", "mdWall", "mdBudgetSeconds", "mdCap", "mdDiag", "mdApprox", "mdN",
+    ]
+    if own_clock:
+        local_names.append("minervaStarted")
+    return system("Block")(
+        system("List")(*(WLSymbol(name) for name in local_names)),
+        system("CompoundExpression")(*steps),
+    )

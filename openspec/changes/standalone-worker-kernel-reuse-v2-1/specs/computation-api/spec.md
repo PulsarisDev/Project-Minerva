@@ -36,6 +36,13 @@ The public boundary SHALL validate a bounded 1 MiB JSON request, reject duplicat
 - **WHEN** a request explicitly supplies a non-null unsupported working precision, tolerance or seed, or contains `memory_mb`
 - **THEN** it receives 422 with `unsupported_configuration` and the offending field, rather than silently ignoring the setting
 
+### Requirement: Explicit reconstruction binding
+Each referenced reconstruction definition SHALL explicitly bind one declared `sym_` symbol via `defines_symbol`; a closure MUST reject missing, duplicate or inconsistent bindings and cycles. Top-level input definitions SHALL NOT define a symbol. A definition's local key is its identity, not an implicit symbol binding, and the mathematical payload remains free of binding metadata.
+
+#### Scenario: Reconstruction binding is explicit
+- **WHEN** a referenced definition omits `defines_symbol`, names an undeclared symbol, or two definitions in one closure claim the same symbol
+- **THEN** preparation returns a structured 422 validation failure before compilation or kernel acquisition
+
 ### Requirement: Mathematical outcomes are distinct from HTTP failures
 The service SHALL return HTTP 200 for completed mathematical outcomes, including precondition blocking, no symbolic solution, empty solutions, failed verification and insufficient evidence. It MUST return candidate payloads and evidence when available, avoid fabricated acceptance for absent outputs, and never treat HTTP success as proof or persistent commit.
 

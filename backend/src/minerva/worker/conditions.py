@@ -69,12 +69,39 @@ def _boolean_status(symbol):
     ]
 
 
-def wl_status_query(formula, seconds: int, *, witness=None, witness_variables=None):
+def _budgeted_query(expression, seconds: float):
+    start = WLSymbol("conditionStart")
+    remaining = WLSymbol("conditionRemaining")
+    result = WLSymbol("conditionResult")
+    spent = WLSymbol("minervaConditionSpent")
+    total = WLSymbol("minervaConditionTotal")
+    exhausted = WLSymbol("minervaConditionExhausted")
+    return system("Module")(
+        system("List")(start, remaining, result),
+        system("CompoundExpression")(
+            system("Set")(start, system("AbsoluteTime")()),
+            system("Set")(remaining, system("Min")(seconds, system("Max")(0, system("Subtract")(total, spent)))),
+            system("Set")(result, system("If")(
+                system("LessEqual")(remaining, 0), "timeout",
+                system("TimeConstrained")(expression, remaining, "timeout"),
+            )),
+            system("Set")(spent, system("Plus")(spent, system("Max")(0, system("Subtract")(system("AbsoluteTime")(), start)))),
+            system("Set")(exhausted, system("Or")(
+                exhausted,
+                system("And")(system("SameQ")(result, "timeout"),
+                              system("LessEqual")(total, spent)),
+            )),
+            result,
+        ),
+    )
+
+
+def wl_status_query(formula, seconds: float, *, witness=None, witness_variables=None):
     query = WLSymbol("query")
     reduced = WLSymbol("reduced")
     found = WLSymbol("found")
-    resolve = system("Set")(query, system("TimeConstrained")(system("Resolve")(formula), int(seconds), "timeout"))
-    reduce = system("Set")(reduced, system("TimeConstrained")(system("Reduce")(formula), int(seconds), "timeout"))
+    resolve = system("Set")(query, _budgeted_query(system("Resolve")(formula), seconds))
+    reduce = system("Set")(reduced, _budgeted_query(system("Reduce")(formula), seconds))
     if witness is None:
         names = system("List")(query, reduced)
         after_reduce = "unevaluated"
@@ -82,7 +109,7 @@ def wl_status_query(formula, seconds: int, *, witness=None, witness_variables=No
         variables = witness_variables if witness_variables is not None else system("List")()
         probe = system("Set")(
             found,
-            system("TimeConstrained")(system("FindInstance")(witness, variables, system("Reals"), 1), int(seconds), "timeout"),
+            _budgeted_query(system("FindInstance")(witness, variables, system("Reals"), 1), seconds),
         )
         after_reduce = system("CompoundExpression")(
             probe,

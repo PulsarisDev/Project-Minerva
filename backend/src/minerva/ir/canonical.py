@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 CANONICALIZATION_VERSION = "minerva.jcs/1"
-DEFAULTS_VERSION = "minerva.defaults/2"
+DEFAULTS_VERSION = "minerva.defaults/3"
 
 STATIC_EVALUATION = {"arithmetic": "exact"}
 STATIC_POLICIES = {
@@ -13,7 +13,6 @@ STATIC_POLICIES = {
 }
 STATIC_LIMITS = {
     "wall_time_ms": 120_000,
-    "memory_mb": 4096,
     "output_bytes": 1_048_576,
     "condition_total_ms": 15_000,
     "condition_query_ms": 5_000,
@@ -71,6 +70,8 @@ def payload_hash_json(value: Any) -> str:
 
 def expand_request(raw: dict[str, Any]) -> dict[str, Any]:
     """Expand static defaults. Dynamic context locks and tightened limits stay out."""
+    if "memory_mb" in (raw.get("limits") or {}):
+        raise CanonicalError("memory_mb is unsupported")
     context = dict(raw.get("context") or {})
     revision = context.get("revision") if "revision" in context else None
     if revision is None:
@@ -113,6 +114,7 @@ def record_hash(
     series_semantics: Any,
     symbol_map: Any,
     reconstruction_dependencies: list[dict[str, str]],
+    defines_symbol: str | None = None,
 ) -> str:
     body = {
         "payload_hash": payload_hash,
@@ -121,6 +123,7 @@ def record_hash(
         "validity": validity,
         "relation": relation,
         "series_semantics": series_semantics,
+        "defines_symbol": defines_symbol,
         "symbol_map": symbol_map,
         "reconstruction_dependencies": reconstruction_dependencies,
     }

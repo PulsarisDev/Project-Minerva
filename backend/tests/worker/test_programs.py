@@ -7,12 +7,37 @@ from minerva.worker.conditions import (
     series_share_local_neighborhood,
 )
 from minerva.worker.programs import build_program
+from minerva.worker.conditions import wl_status_query
+from minerva.ir.unparser import system
 
 
 def _dump(expr) -> str:
     if hasattr(expr, "head"):
         return _dump(expr.head) + "(" + ",".join(_dump(arg) for arg in expr.args) + ")"
     return str(expr)
+
+
+def test_condition_query_preserves_subsecond_limit_and_shared_spending():
+    expression = wl_status_query(system("Equal")(1, 1), 0.25)
+    rendered = _dump(expression)
+    assert "0.25" in rendered
+    assert "minervaConditionSpent" in rendered
+    assert "minervaConditionTotal" in rendered
+    assert "minervaConditionExhausted" in rendered
+
+
+def test_program_initializes_one_cumulative_condition_budget():
+    program = build_program(
+        compiler=Compiler(), operator_id="algebra.simplify",
+        arguments={"expression": {"int": "1"}}, consistency="satisfiable",
+        validity="implied", assumptions={"const": "true"}, query_seconds=0.05,
+        condition_total_seconds=0.1, symbols={},
+    )
+    rendered = _dump(program)
+    assert "minervaConditionSpent" in rendered
+    assert "minervaConditionTotal" in rendered
+    assert "0.1" in rendered
+    assert "condition_total_exhausted" in rendered
 
 
 def test_structural_rules_do_not_treat_a_disjunct_as_implied():

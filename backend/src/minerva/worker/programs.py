@@ -31,10 +31,11 @@ def build_program(
     consistency,
     validity,
     assumptions,
-    query_seconds: int,
+    query_seconds: float,
     symbols: dict,
     symbol_domains: dict | None = None,
     wall_seconds: int = 120,
+    condition_total_seconds: float = 15,
 ):
     del symbols
     domains = symbol_domains or {}
@@ -67,7 +68,7 @@ def build_program(
         checks=system("List")(_check_record(operator_id, residual)),
         generated=WLSymbol("generated"),
     )
-    return system("Module")(
+    return system("Block")(
         system("List")(
             WLSymbol("consistency"),
             WLSymbol("validity"),
@@ -76,9 +77,18 @@ def build_program(
             WLSymbol("cond"),
             WLSymbol("conds"),
             WLSymbol("generated"),
+            WLSymbol("minervaStarted"),
+            WLSymbol("minervaConditionSpent"),
+            WLSymbol("minervaConditionTotal"),
+            WLSymbol("minervaConditionExhausted"),
+            WLSymbol("$Assumptions"),
         ),
         system("CompoundExpression")(
+            system("Set")(WLSymbol("$Assumptions"), True),
             system("Set")(WLSymbol("minervaStarted"), system("AbsoluteTime")()),
+            system("Set")(WLSymbol("minervaConditionSpent"), 0),
+            system("Set")(WLSymbol("minervaConditionTotal"), condition_total_seconds),
+            system("Set")(WLSymbol("minervaConditionExhausted"), False),
             system("Set")(WLSymbol("consistency"), consistency_expr),
             system("Set")(WLSymbol("validity"), validity_expr),
             system("If")(
@@ -116,7 +126,7 @@ def _decided(verdict, compiler: Compiler, query_seconds: int, domains: dict, *, 
 
 def _operator_value(operator_id: str, arguments: dict, compiler: Compiler, assumptions):
     compiled = {key: _compile_argument(value, compiler) for key, value in arguments.items() if not str(key).startswith("_")}
-    call = _call(operator_id, compiled, arguments)
+    call = _call(operator_id, compiled, arguments, compiler)
     if assumptions in (None, {"const": "true"}):
         return call
     return system("Assuming")(compile_formula(assumptions, compiler), call)
@@ -132,7 +142,7 @@ def _function_parts(expr):
 
 
 def _defined_symbol(record: dict, compiler: Compiler):
-    defines = (record.get("payload") or {}).get("defines")
+    defines = record.get("defines_symbol")
     if not isinstance(defines, str) or not defines.startswith("sym_"):
         raise IRError("reconstruction dependency must define a sym_ symbol")
     return compiler.symbol(defines)
@@ -188,7 +198,7 @@ def _compile_argument(value, compiler: Compiler):
     return value
 
 
-def _call(operator_id: str, compiled: dict, arguments: dict):
+def _call(operator_id: str, compiled: dict, arguments: dict, compiler: Compiler):
     if operator_id == "algebra.simplify" and isinstance(arguments.get("expression"), dict) and arguments["expression"].get("kind") == "series":
         series = compiled["expression"]
         return system("SeriesData")(
@@ -223,13 +233,13 @@ def _call(operator_id: str, compiled: dict, arguments: dict):
         return system("Eigensystem")(compiled["matrix"])
     if operator_id == "diffeq.ode":
         equation = compiled["equation"] if "conditions" not in compiled else system("List")(compiled["equation"], compiled["conditions"])
-        return system("DSolve")(equation, compiled["function_symbol"], compiled["variable"], system("Rule")(system("GeneratedParameters"), WLSymbol("Minerva`G`g")))
+        return system("DSolve")(equation, compiled["function_symbol"], compiled["variable"], system("Rule")(system("GeneratedParameters"), WLSymbol(f"{compiler.scope}G`g")))
     if operator_id == "diffeq.pde":
         return system("DSolve")(
             system("List")(compiled["equation"], compiled["conditions"]),
             compiled["function_symbol"],
             compiled["variables"],
-            system("Rule")(system("GeneratedParameters"), WLSymbol("Minerva`G`g")),
+            system("Rule")(system("GeneratedParameters"), WLSymbol(f"{compiler.scope}G`g")),
         )
     if operator_id == "transform.fourier":
         convention = compiled.get("fourier_parameters", system("List")(1, 1))
@@ -301,10 +311,10 @@ def _verification(operator_id: str, arguments: dict, compiler: Compiler, value, 
         )
     if mode == "series_remainder":
         coefficient = system("Subtract")(
-            system("SeriesCoefficient")(compiled["expression"], system("List")(compiled["variable"], compiled["point"], WLSymbol("k"))),
-            system("SeriesCoefficient")(value, system("List")(compiled["variable"], compiled["point"], WLSymbol("k"))),
+            system("SeriesCoefficient")(compiled["expression"], system("List")(compiled["variable"], compiled["point"], _SERIES_INDEX)),
+            system("SeriesCoefficient")(value, system("List")(compiled["variable"], compiled["point"], _SERIES_INDEX)),
         )
-        differences = system("Table")(coefficient, system("List")(WLSymbol("k"), 0, compiled["max_power"]))
+        differences = system("Table")(coefficient, system("List")(_SERIES_INDEX, 0, compiled["max_power"]))
         return system("If")(
             system("SameQ")(system("Head")(value), system("SeriesData")),
             _near_zero(system("Max")(system("Abs")(differences))),
@@ -373,9 +383,12 @@ def _near_zero(difference):
     )
 
 
+_SERIES_INDEX = WLSymbol("Minerva`Index`k")
+
+
 def _series_expansion(expr, variable, point, max_power):
-    coefficient = system("SeriesCoefficient")(expr, system("List")(variable, point, WLSymbol("k")))
-    coefficients = system("Table")(coefficient, system("List")(WLSymbol("k"), 0, max_power))
+    coefficient = system("SeriesCoefficient")(expr, system("List")(variable, point, _SERIES_INDEX))
+    coefficients = system("Table")(coefficient, system("List")(_SERIES_INDEX, 0, max_power))
     return system("SeriesData")(variable, point, coefficients, 0, system("Plus")(max_power, 1), 1)
 
 
@@ -604,6 +617,8 @@ def _envelope(*, execution, solver, ports, checks, generated):
                 system("Rule")("consistency", WLSymbol("consistency")),
                 system("Rule")("input_validity", WLSymbol("validity")),
                 system("Rule")("generated", generated),
+                system("Rule")("budget_reason", system("If")(
+                    WLSymbol("minervaConditionExhausted"), "condition_total_exhausted", "none")),
             ),
         ),
     )

@@ -6,6 +6,7 @@ from typing import Any
 import psycopg
 from psycopg import IsolationLevel
 
+from minerva.compute.models import EvidenceSummary
 from minerva.ir.canonical import payload_hash_bytes, payload_hash_json, record_hash
 from minerva.ir.models import IRError, parse_ast
 from minerva.ir.validator import walk_ast
@@ -31,6 +32,7 @@ class Record:
     acceptance_status: str
     acceptance_basis: str
     manifest_id: str | None
+    evidence: EvidenceSummary | None = None
 
 
 class Harness:
@@ -121,6 +123,7 @@ class Harness:
                 acceptance_basis TEXT NOT NULL,
                 manifest_id TEXT,
                 display_json JSONB NOT NULL,
+                evidence_json JSONB,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
             """,
@@ -177,6 +180,9 @@ class Harness:
         with psycopg.connect(self.dsn, autocommit=True) as conn:
             for statement in statements:
                 conn.execute(statement)
+            conn.execute(
+                f'ALTER TABLE "{schema}".session_records ADD COLUMN IF NOT EXISTS evidence_json JSONB',
+            )
 
     def drop_schema(self) -> None:
         with psycopg.connect(self.dsn, autocommit=True) as conn:
@@ -352,7 +358,7 @@ class Harness:
                 f"""
                 SELECT record_id, session_id, kind, type_json, payload_json, payload_wxf, payload_hash,
                        record_hash, validity_json, relation_json, series_semantics, acceptance_status,
-                       acceptance_basis, manifest_id
+                       acceptance_basis, manifest_id, evidence_json
                 FROM "{self.schema}".session_records
                 WHERE session_id = %s AND record_id = %s
                 """,
@@ -578,7 +584,7 @@ class Harness:
                             check["status"],
                             check["evidence_kind"],
                             check["scope"],
-                            json.dumps(check.get("numeric_config")),
+                            json.dumps(check.get("numeric_config") or None) if check.get("numeric_config") else None,
                             json.dumps(check.get("diagnostics", [])),
                         ),
                     )
@@ -615,8 +621,9 @@ class Harness:
             f"""
             INSERT INTO "{self.schema}".session_records (
                 record_id, session_id, kind, type_json, payload_json, payload_wxf, payload_hash, record_hash,
-                validity_json, relation_json, series_semantics, acceptance_status, acceptance_basis, manifest_id, display_json
-            ) VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::jsonb)
+                validity_json, relation_json, series_semantics, acceptance_status, acceptance_basis, manifest_id,
+                display_json, evidence_json
+            ) VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
             """,
             (
                 record["record_id"],
@@ -634,6 +641,7 @@ class Harness:
                 record["acceptance_basis"],
                 record.get("manifest_id"),
                 json.dumps(record.get("display") or {"plain": "暂无预览", "latex": "暂无预览"}),
+                json.dumps(record["evidence"]) if record.get("evidence") is not None else None,
             ),
         )
         conn.execute(
@@ -698,4 +706,5 @@ def _record_from_row(row: tuple) -> Record:
         acceptance_status=row[11],
         acceptance_basis=row[12],
         manifest_id=row[13],
+        evidence=EvidenceSummary.model_validate(row[14]) if row[14] is not None else None,
     )

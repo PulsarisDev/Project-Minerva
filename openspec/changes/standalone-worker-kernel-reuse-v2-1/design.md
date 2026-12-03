@@ -27,7 +27,7 @@
 
 标准部署采用一个 ASGI 服务进程，生命周期建立唯一 KernelPool，再注入数学 Worker。kernel 是该容器内独立子进程。阻塞 Wolfram 调用在受控执行线程中进行，事件循环保持可处理健康、排队和取消；等待请求用异步等待对象表达，不为每个 waiter 占用执行线程。
 
-保留 `worker/` 与 `runtime/` 代码边界，合并两套 Pool 实现，移除内部 HTTP Handler 与 HttpKernelRuntime。原 `deploy/wolfram-pool/` 改为计算服务镜像构建入口（可重命名 `deploy/compute/`），打包 backend、Registry 及所需依赖，非 root 启动。默认计算服务暴露端口 8000；不再发布内部 8088。数据库保留为可选 Harness 开发依赖，compute 不以其健康为启动条件。
+保留 `worker/` 与 `runtime/` 代码边界，合并两套 Pool 实现，移除内部 HTTP Handler 与 HttpKernelRuntime。原 `deploy/wolfram-pool/` 改为计算服务镜像构建入口（可重命名 `deploy/compute/`），打包 backend、Registry 及所需依赖，非 root 启动。计算服务对外端口是 8080；不再发布内部 8088。数据库保留为可选 Harness 开发依赖，compute 不以其健康为启动条件。
 
 标准启动固定单服务进程、单副本；部署配置检查禁止 `--workers > 1` 及无协调扩容。进程内 singleton 不能防止外部手工多次部署，运维契约必须明确单一许可容量所有者。n 仅可在该所有者内配置。退出时停止接纳、取消等待并有界终止所有所属 kernel，不把旧进程遗留给新服务形成重叠。
 
@@ -74,9 +74,10 @@
 | policies | 缺省展开 require_implied / require_satisfiable / preserve |
 | limits | 四项正整数预算，默认值见第 6 节；无 memory_mb |
 
-InputDefinition 为 `{kind, type, payload, validity, relation, series_semantics, reconstruction}`：kind / payload 必填；type 默认 `{}`，validity 默认 `[]`，relation / series_semantics 默认 null，reconstruction 默认 `[]`（引用 definitions 的本地键）。仅接收共享 IR 可验证的数学定义，不接收原始 WXF、engine_object、接纳字段、检查记录或持久 record_id。函数沿用纯数学定义验证，series 等带保证的标签不能由调用方伪造；未获规则依据的保证必须拒绝或按已声明的弱语义显式输入，不能静默降级。
+InputDefinition 为 `{kind, type, payload, validity, relation, series_semantics, reconstruction, defines_symbol}`：kind / payload 必填；type 默认 `{}`，validity 默认 `[]`，relation / series_semantics / defines_symbol 默认 null，reconstruction 默认 `[]`（引用 definitions 的本地键）。被重建闭包引用的 definition 必须以 `defines_symbol` 指向请求中已声明的 `sym_` 符号；同一闭包不得由两个 definition 定义同一符号。顶层 inputs 不定义符号，`defines_symbol` 必须为 null。绑定是独立字段，不可塞进数学 payload；definition_id 仍为本地身份，不充当符号 ID。适配器按引用关系拓扑排序，验证引用、绑定、无环和有界性，再生成编译绑定。仅接收共享 IR 可验证的数学定义，不接收原始 WXF、engine_object、接纳字段、检查记录或持久 record_id。函数沿用纯数学定义验证，series 等带保证的标签不能由调用方伪造；未获规则依据的保证必须拒绝或按已声明的弱语义显式输入，不能静默降级。
 
 公共适配器生成局部对象身份与内容哈希，赋予 input_definition 来源。定义作为题设可用不等于其物理正确性或被验证；普通等式不自动进入 assumptions。重建闭包须完整、无环、身份一致且有界；provenance 不必装入 kernel。
+`defines_symbol` 参与记录内容身份；同 payload 绑定到不同符号须产生不同 record_hash。可信重放保留该绑定与拓扑顺序，不从可变接纳证据反推绑定。
 
 #### 3.2 内部 ExecutionInput
 
@@ -91,7 +92,7 @@ InputDefinition 为 `{kind, type, payload, validity, relation, series_semantics,
 | inputs | 槽名 → FrozenInput |
 | reconstruction | object_id → FrozenInput 的必要闭包 |
 
-FrozenInput 的必需字段为 `object_id, record_hash, payload_hash, kind, type, payload, validity, relation, series_semantics, role, origin, symbol_map, reconstruction, provenance, evidence`。无内容字段使用空集合或 null，不凭缺省补充“已验证”。role 为 premise / verification_subject；origin 为 input_definition / declared_assumption / verified_record。引用对象为 `{object_id, record_hash}`。可信记录才可携带原始 WXF 和已核实的接纳依据；未注册 adapter 的 engine_object 仍不可执行。当前 13 算子的普通输入需要 premise，不因此新增独立复核算子。
+FrozenInput 的必需字段为 `object_id, record_hash, payload_hash, kind, type, payload, validity, relation, series_semantics, defines_symbol, role, origin, symbol_map, reconstruction, provenance, evidence`。无内容字段使用空集合或 null，不凭缺省补充“已验证”。`defines_symbol` 在重建记录上冻结为已声明符号 ID，其余为 null；可信 Harness 适配器须从受信快照读取并核对同一绑定。role 为 premise / verification_subject；origin 为 input_definition / declared_assumption / verified_record。引用对象为 `{object_id, record_hash}`。可信记录才可携带原始 WXF 和已核实的接纳依据；未注册 adapter 的 engine_object 仍不可执行。当前 13 算子的普通输入需要 premise，不因此新增独立复核算子。
 
 EvidenceSummary 固定 `{basis, acceptance_status, policy_version, claims, check_refs}`，每个 claim 为 `{claim_id, proposition, assumptions, evidence_kind, scope, depends_on, independent_check_refs}`；引用指向本次已提供摘要中的固定身份，不能用引用触发 DB 查询。numeric 支持的上游主张不会被下游 symbolic 等价检查自动升级。缺少用途所需范围时明确阻断，不从 accepted 推断全域证明。完整会话后续资格变化处理仍归 v3。
 
@@ -129,7 +130,7 @@ scope 格式固定为 ``Minerva`Task<32个小写十六进制字符>` ``；S/P/Q/
 
 为了支持“完整结果后清理失败仍成功”，结果 bytes 必须存放在宿主持有区，不能让回收异常覆盖它。结果是否先完成与取消通过同一锁 / 状态转换裁决。检查只能证明受控任务契约下的回收，不构成任意程序沙箱。
 
-真实 Engine 上先做受控验证：S/P/Q/G 嵌套名称、生成参数、残留 helper、未知 WXF 对象、Remove 后映射可读以及清理超时。若具体 WL 封装不能通过这些验证，不得降低确认标准后直接复用；先修正实现。方案不预设全局 ClearAll、ClearSystemCache 或周期重启。
+真实 Engine 上先做受控验证：S/P/Q/G 嵌套名称、生成参数、残留 helper、未知 WXF 对象、Remove 后映射可读以及清理超时。若具体 WL 封装不能通过这些验证，不得降低确认标准后直接复用；先修正实现。不使用全局 ClearAll 或周期重启来掩盖局部化失败。唯一任务表达式会进入 Derivative、Numeric、Simplify、Symbolic 缓存；表长上限不能阻止 `MemoryInUse` 按次增长，按任务 `ClearSystemCache` 又与“不用缓存重置代替局部化”冲突。内核启动时关闭这四类缓存并读回确认，清理路径不调用 `ClearSystemCache`。8.4 尚未运行。通过界限定为：1002 次全部成功且同一 PID，任务 25 与任务 1001 的 Global 符号数相同，这两次采样之间 `MemoryInUse` 增量不超过 256 KiB、RSS 增量不超过 1024 KiB，任务 902–1001 的成功 p50 不超过任务 25–124 的成功 p50 的 1.25 倍。
 
 ### 5. Pool 状态、容量与恢复（WP-04 / WP-05）
 
@@ -244,7 +245,7 @@ ErrorInfo 固定 `{code, stage, reason_code, message, field}`，stage 为 valida
 2. 新类型、Worker 解耦与唯一 Pool 依次实现；已有 Harness 编排迁到调用方，保留已有持久化不变量测试，不实现完整 v3 服务。
 3. 新 compute 镜像包含 backend 与 Registry；只启动一个服务进程，移除旧内部 HTTP / 客户端及写死双核的测试假设。无需迁移旧数据库、Manifest 或接口。
 4. 完成 fake runtime / API 测试后在真实 n=1/n=2 环境验收。部署前固定实际完整 Engine 版本 / SystemID 清单，并与启动探测严格比较。
-5. 如需回滚，先停止新服务并确认其 kernel 已退出，再恢复旧提交镜像；不并行运行两套池突破授权容量，也不承诺新 Manifest 可由旧版本读取。
+5. 开发期不保留旧部署兼容层，也不把旧镜像当作回滚目标。旧镜像回滚命令已从 README 移除，旧镜像已清理。停止当前服务时仍须确认其 kernel 已退出，且不并行运行两套池。不承诺新 Manifest 可由已删除的旧版本读取。
 6. 实施完成后再执行 OpenSpec verify / sync / archive，届时更新 computation-worker 与 wolfram-kernel-pool 主规格 Purpose 中的旧职责 / destroy-on-release 摘要。此次规划不提前改写已实现规范基线。
 
 ## Open Questions

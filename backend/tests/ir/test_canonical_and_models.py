@@ -36,7 +36,7 @@ def test_omitted_revision_and_null_revision_share_a_request_hash():
     assert omitted == explicit
     assert expand_request(_task())["context"]["revision"] is None
     assert expand_request(_task())["canonicalization_version"] == "minerva.jcs/1"
-    assert expand_request(_task())["defaults_version"] == "minerva.defaults/2"
+    assert expand_request(_task())["defaults_version"] == "minerva.defaults/3"
 
 
 def test_explicit_static_defaults_do_not_change_the_request_hash():
@@ -51,7 +51,6 @@ def test_explicit_static_defaults_do_not_change_the_request_hash():
             },
             limits={
                 "wall_time_ms": 120000,
-                "memory_mb": 4096,
                 "output_bytes": 1048576,
                 "condition_total_ms": 15000,
                 "condition_query_ms": 5000,

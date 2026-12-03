@@ -1,3 +1,5 @@
+import re
+
 from wolframclient.language.expression import WLSymbol
 from wolframclient.serializers import export
 
@@ -67,9 +69,13 @@ BUCKETS = {"S": "s", "P": "p", "Q": "q", "G": "g"}
 
 
 class Compiler:
-    def __init__(self) -> None:
+    def __init__(self, *, scope: str | None = None) -> None:
+        if scope is not None and re.fullmatch(r"Minerva`Task[0-9a-f]{32}`", scope) is None:
+            raise ValueError("invalid task scope")
+        self.scope = scope or "Minerva`"
         self.forward: dict[tuple[str, str], str] = {}
         self.inverse: dict[str, dict[str, str]] = {}
+        self.dynamic_map: dict[str, str] = {}
         self.counts = {bucket: 0 for bucket in BUCKETS}
         self.param_scopes: list[dict[str, str]] = []
         self.branch_scopes: list[dict[str, str]] = []
@@ -79,13 +85,14 @@ class Compiler:
         if token not in self.forward:
             index = self.counts[bucket]
             self.counts[bucket] += 1
-            full = f"Minerva`{bucket}`{BUCKETS[bucket]}{index}"
+            full = f"{self.scope}{bucket}`{BUCKETS[bucket]}{index}"
             self.forward[token] = full
             self.inverse[full] = {"bucket": bucket, "id": key}
         return self.forward[token]
 
     def symbol(self, symbol_id: str):
-        return WLSymbol(self.intern("S", symbol_id))
+        bucket = "Q" if symbol_id.startswith("__") else "S"
+        return WLSymbol(self.intern(bucket, symbol_id))
 
     def quantifier(self, name: str):
         return WLSymbol(self.intern("Q", name))

@@ -11,6 +11,7 @@ from minerva.ir.wxf_reader import (
     WLString,
     WLSymbol,
     read_wxf,
+    read_wxf_with_spans,
     symbol_full,
     unwrap_transport,
 )
@@ -85,18 +86,19 @@ class UnknownHead(Exception):
 
 def parse_transport(payload: bytes, compiler: Compiler | None = None) -> dict:
     compiler = compiler or Compiler()
-    node = unwrap_transport(read_wxf(payload))
-    return parse_output(node, compiler, raw=payload)
+    envelope, spans = read_wxf_with_spans(payload)
+    node = unwrap_transport(envelope)
+    return parse_output(node, compiler, raw=payload, spans=spans)
 
 
-def parse_output(node: object, compiler: Compiler, *, raw: bytes = b"") -> dict:
+def parse_output(node: object, compiler: Compiler, *, raw: bytes = b"", spans: dict[int, tuple[int, int]] | None = None) -> dict:
     mapping = _mapping(node)
     if mapping is not None and "execution" in mapping:
-        return _envelope(mapping, compiler, raw)
+        return _envelope(mapping, compiler, raw, spans)
     try:
         return _math_output(node, compiler)
     except UnknownHead as exc:
-        return _engine_object(raw, exc.heads)
+        return _engine_object(raw, exc.heads, node=node, spans=spans)
 
 
 def parse_math(node: object, compiler: Compiler) -> dict:
@@ -149,12 +151,16 @@ def parse_math(node: object, compiler: Compiler) -> dict:
         raise UnknownHead(["Derivative"])
     if isinstance(node.head, WLFunction) and symbol_full(node.head.head) == "System`Derivative":
         return _derivative_at(node, compiler)
-    if head == "Minerva`G`g" and node.args:
-        return {"branch_param": f"g_{_int(node.args[0])}"}
-    if isinstance(node.head, WLFunction) and symbol_full(node.head.head) == "Minerva`G`g" and node.head.args:
+    if head == f"{compiler.scope}G`g" and node.args:
+        identifier = f"g_{_int(node.args[0])}"
+        compiler.dynamic_map[f"G:{identifier}"] = f"{compiler.scope}G`g[{_int(node.args[0])}]"
+        return {"branch_param": identifier}
+    if isinstance(node.head, WLFunction) and symbol_full(node.head.head) == f"{compiler.scope}G`g" and node.head.args:
+        identifier = f"g_{_int(node.head.args[0])}"
+        compiler.dynamic_map[f"G:{identifier}"] = f"{compiler.scope}G`g[{_int(node.head.args[0])}]"
         return {
             "apply": {
-                "func": {"branch_param": f"g_{_int(node.head.args[0])}"},
+                "func": {"branch_param": identifier},
                 "args": [parse_math(arg, compiler) for arg in node.args],
             }
         }
@@ -182,7 +188,7 @@ def _math_output(node: object, compiler: Compiler) -> dict:
     }
 
 
-def _envelope(mapping: dict, compiler: Compiler, raw: bytes) -> dict:
+def _envelope(mapping: dict, compiler: Compiler, raw: bytes, spans: dict[int, tuple[int, int]] | None = None) -> dict:
     ports = {}
     port_map = _mapping(mapping.get("ports")) or {}
     for name, value in port_map.items():
@@ -198,7 +204,7 @@ def _envelope(mapping: dict, compiler: Compiler, raw: bytes) -> dict:
             else:
                 parsed = _math_output(body.get("value"), compiler)
         except UnknownHead as exc:
-            parsed = _engine_object(raw, exc.heads)
+            parsed = _engine_object(raw, exc.heads, node=body.get("value"), spans=spans)
             parsed["relation"] = relation
             ports[name] = parsed
             continue
@@ -243,7 +249,7 @@ def _solution_set(node: object, compiler: Compiler) -> dict:
                 continue
             target, value, condition = _solution_assignment(rule.args[0], rule.args[1], compiler)
             assignments.append({"target": target, "value": value})
-            parameters.extend(_generated_parameters(rule.args[1]))
+            parameters.extend(_generated_parameters(rule.args[1], compiler))
             if condition is not None:
                 conditions.append(condition)
         branch_condition = None
@@ -301,18 +307,21 @@ def _eigensystem(node: object, compiler: Compiler) -> dict:
     }
 
 
-def _generated_parameters(node: object) -> list[dict]:
+def _generated_parameters(node: object, compiler: Compiler) -> list[dict]:
     found = []
-    if isinstance(node, WLFunction) and isinstance(node.head, WLSymbol) and node.head.full == "Minerva`G`g" and node.args:
+    generated_head = f"{compiler.scope}G`g"
+    if isinstance(node, WLFunction) and isinstance(node.head, WLSymbol) and node.head.full == generated_head and node.args:
         identifier = f"g_{_int(node.args[0])}"
+        compiler.dynamic_map[f"G:{identifier}"] = f"{generated_head}[{_int(node.args[0])}]"
         found.append({"id": identifier, "kind": "integration_constant", "arity": None})
-    elif isinstance(node, WLFunction) and isinstance(node.head, WLFunction) and isinstance(node.head.head, WLSymbol) and node.head.head.full == "Minerva`G`g":
+    elif isinstance(node, WLFunction) and isinstance(node.head, WLFunction) and isinstance(node.head.head, WLSymbol) and node.head.head.full == generated_head:
         identifier = f"g_{_int(node.head.args[0])}"
+        compiler.dynamic_map[f"G:{identifier}"] = f"{generated_head}[{_int(node.head.args[0])}]"
         found.append({"id": identifier, "kind": "arbitrary_function", "arity": len(node.args)})
     elif isinstance(node, WLFunction):
-        found.extend(_generated_parameters(node.head))
+        found.extend(_generated_parameters(node.head, compiler))
         for arg in node.args:
-            found.extend(_generated_parameters(arg))
+            found.extend(_generated_parameters(arg, compiler))
     return found
 
 
@@ -327,7 +336,10 @@ def _unique_parameters(parameters: list[dict]) -> list[dict]:
     return unique
 
 
-def _engine_object(raw: bytes, heads: list[str]) -> dict:
+def _engine_object(raw: bytes, heads: list[str], *, node: object | None = None, spans: dict[int, tuple[int, int]] | None = None) -> dict:
+    if node is not None and spans is not None and id(node) in spans:
+        start, end = spans[id(node)]
+        raw = raw[:2] + raw[start:end]
     return {
         "kind": "engine_object",
         "payload": {

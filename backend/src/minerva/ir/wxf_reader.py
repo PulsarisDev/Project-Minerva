@@ -160,6 +160,11 @@ def symbol_full(node: object) -> str | None:
 
 
 def read_wxf(data: bytes, limits: WXFLimits | None = None) -> object:
+    value, _spans = read_wxf_with_spans(data, limits)
+    return value
+
+
+def read_wxf_with_spans(data: bytes, limits: WXFLimits | None = None) -> tuple[object, dict[int, tuple[int, int]]]:
     limits = limits or WXFLimits()
     if data.startswith(WXF_VERSION + WXF_COMPRESS):
         raise WXFError("compressed wxf rejected")
@@ -171,7 +176,7 @@ def read_wxf(data: bytes, limits: WXFLimits | None = None) -> object:
     value = reader.read_expr()
     if reader.position != len(data):
         raise WXFError("trailing wxf bytes")
-    return value
+    return value, reader.spans
 
 
 def unwrap_transport(node: object) -> object:
@@ -231,8 +236,15 @@ class _Reader:
         self.limits = limits
         self.nodes = 0
         self.depth = 0
+        self.spans: dict[int, tuple[int, int]] = {}
 
     def read_expr(self) -> object:
+        start = self.position
+        value = self._read_expr()
+        self.spans[id(value)] = (start, self.position)
+        return value
+
+    def _read_expr(self) -> object:
         self.depth += 1
         if self.depth > self.limits.max_depth:
             raise WXFError("wxf depth limit")

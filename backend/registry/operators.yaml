@@ -13,6 +13,7 @@ operators:
       semantics: [analytic_taylor, formal_power_series, asymptotic_big_o]
       operations: [add, sub, mul, coefficient_simplify]
     verification: {mode: symbolic_identity, method: symbolic_identity, method_version: "1", evidence_kind: symbolic, scope: full_expression}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: algebra.substitute
@@ -27,6 +28,7 @@ operators:
     conditions: {kind: substitute}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: symbolic_identity, method: symbolic_identity, method_version: "1", evidence_kind: symbolic, scope: substituted_expression}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: algebra.solve
@@ -41,6 +43,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: each_branch}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: calculus.differentiate
@@ -56,6 +59,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: numeric_derivative, method: numeric_derivative, method_version: "2", evidence_kind: numeric, scope: sample_point}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {tolerance: "1e-6", initial_step: "1/100", max_halvings: "18"}}
     engine_object_adapters: []
 
   - id: calculus.integrate
@@ -72,6 +76,7 @@ operators:
     conditions: {kind: integrate}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: integral_check, method: integral_check, method_version: "1", evidence_kind: symbolic, scope: antiderivative_or_numeric}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: calculus.series
@@ -89,6 +94,7 @@ operators:
     conditions: {kind: series}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: series_remainder, method: series_coefficients, method_version: "1", evidence_kind: symbolic, scope: coefficients_through_requested_order}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: calculus.limit
@@ -108,6 +114,7 @@ operators:
       semantics: [analytic_taylor, asymptotic_big_o]
       operations: [limit_at_expansion_point]
     verification: {mode: limit_probe, method: limit_probe, method_version: "1", evidence_kind: numeric, scope: approach_samples}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {residual_tolerance: "1e-6", approach_step: "1e-8"}}
     engine_object_adapters: []
 
   - id: calculus.extrema
@@ -122,6 +129,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: gradient}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: linalg.linear_solve
@@ -136,6 +144,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: numeric, scope: residual_infinity_norm}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {residual_tolerance: "1e-6"}}
     engine_object_adapters: []
 
   - id: linalg.eigensystem
@@ -149,6 +158,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: numeric, scope: each_eigenpair}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {residual_tolerance: "1e-6"}}
     engine_object_adapters: []
 
   - id: diffeq.ode
@@ -165,6 +175,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: ode_and_conditions}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: diffeq.pde
@@ -181,6 +192,7 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: residual, method: residual, method_version: "1", evidence_kind: symbolic, scope: pde_and_conditions}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []
 
   - id: transform.fourier
@@ -197,4 +209,5 @@ operators:
     conditions: {kind: inherit}
     series: {admits: false, semantics: [], operations: []}
     verification: {mode: inverse_transform, method: inverse_transform, method_version: "1", evidence_kind: symbolic, scope: inverse_identity}
+    numeric_policy: {default_arithmetic: exact, supported_arithmetic: [exact], supported_overrides: [], default_check_config: {}}
     engine_object_adapters: []

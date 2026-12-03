@@ -1,0 +1,22 @@
+{
+  "schema_version": "minerva.compute-request/1",
+  "operator": {"id": "algebra.simplify", "version": "1"},
+  "symbols": {"sym_x": {"display_name": "x", "kind": "scalar", "domain": "reals"}},
+  "assumptions": [],
+  "inputs": {},
+  "definitions": {},
+  "arguments": {"expression": {"call": "add", "args": [{"sym": "sym_x"}, {"sym": "sym_x"}]}},
+  "publish": {"ports": ["result"]},
+  "evaluation": {"arithmetic": "exact", "working_precision": null, "tolerance": null, "seed": null},
+  "policies": {
+    "input_validity": "require_implied",
+    "assumption_consistency": "require_satisfiable",
+    "generated_conditions": "preserve"
+  },
+  "limits": {
+    "wall_time_ms": 120000,
+    "output_bytes": 1048576,
+    "condition_total_ms": 15000,
+    "condition_query_ms": 5000
+  }
+}

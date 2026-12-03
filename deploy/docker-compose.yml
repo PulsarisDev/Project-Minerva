@@ -1,31 +1,21 @@
 name: minerva
 
 services:
-  postgres:
-    image: postgres:17
-    environment:
-      POSTGRES_USER: minerva
-      POSTGRES_PASSWORD: minerva
-      POSTGRES_DB: minerva
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - minerva_pgdata:/var/lib/postgresql/data
-      - ./postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U minerva -d minerva"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  wolfram-pool:
+  compute:
+    # Wolfram licenses are hostname-bound. Pass the activated hostname; do not bake a machine-specific value in.
+    hostname: ${WOLFRAM_LICENSE_HOSTNAME:-minerva-compute}
     platform: linux/amd64
     build:
-      context: ./wolfram-pool
+      context: ..
+      dockerfile: deploy/compute/Dockerfile
+    image: minerva-compute:v2.1
     environment:
+      WOLFRAM_ENGINE_VERSION: "15.0.0 for Linux x86 (64-bit) (May 26, 2026)"
+      WOLFRAM_SYSTEM_ID: "Linux-x86-64"
       WOLFRAM_POOL_SIZE: ${WOLFRAM_POOL_SIZE:-2}
+      MINERVA_REGISTRY_PATH: /opt/minerva/backend/registry/operators.yaml
     ports:
-      - "127.0.0.1:8088:8088"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ${WOLFRAM_LICENSE_DIR:?set WOLFRAM_LICENSE_DIR}:/home/wolframengine/.WolframEngine/Licensing:ro
     user: "999:999"
@@ -35,6 +25,3 @@ services:
     mem_limit: 4g
     pids_limit: 128
     init: true
-
-volumes:
-  minerva_pgdata:

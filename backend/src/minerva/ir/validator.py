@@ -262,6 +262,8 @@ def extract_domain(node: dict[str, Any], *, require_real: bool = False, bound: s
 
 
 def effective_limits(request: TaskRequest) -> dict[str, int]:
+    if "memory_mb" in request.limits.model_fields_set:
+        raise IRError("memory_mb is unsupported")
     supplied = request.limits.model_dump()
     explicit = {key for key, value in supplied.items() if value is not None}
     resolved = {key: supplied[key] if key in explicit else STATIC_LIMITS[key] for key in STATIC_LIMITS}

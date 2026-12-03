@@ -28,7 +28,7 @@ packages = ["src/minerva"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
-  "wolfram: requires the wolfram-pool container",
+  "wolfram: requires an in-process Wolfram Engine",
   "postgres: requires the postgres container",
   "integration: uses the real harness and the real Wolfram pool together",
 ]

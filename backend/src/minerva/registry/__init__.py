@@ -39,6 +39,13 @@ class VerificationSpec(BaseModel):
     scope: str
 
 
+class NumericPolicySpec(BaseModel):
+    default_arithmetic: str
+    supported_arithmetic: list[str]
+    supported_overrides: list[str]
+    default_check_config: dict[str, str]
+
+
 class OperatorSpec(BaseModel):
     id: str
     version: str
@@ -49,6 +56,7 @@ class OperatorSpec(BaseModel):
     conditions: ConditionContract
     series: SeriesContract
     verification: VerificationSpec
+    numeric_policy: NumericPolicySpec
     engine_object_adapters: list[str] = Field(default_factory=list)
 
 
